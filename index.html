@@ -56,6 +56,48 @@
       gap: 12px;
     }
 
+    .hud-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .phase-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+
+    .phase-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .phase-btn:hover {
+      color: var(--text);
+    }
+
+    .phase-btn.active {
+      background: rgba(56, 189, 248, 0.2);
+      color: #e0f2fe;
+    }
+
     .pill {
       display: inline-flex;
       align-items: center;
@@ -137,6 +179,12 @@
       transform: translateY(-1px);
     }
 
+    .btn-secondary {
+      background: rgba(148, 163, 184, 0.2);
+      color: #f1f5f9;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+    }
+
     .btn:active {
       transform: translateY(0) scale(0.97);
     }
@@ -144,9 +192,15 @@
 </head>
 <body>
   <div class="hud">
-    <div class="pill">
-      <span class="phase-dot"></span>
-      <span>Phase 1 &middot; Tutorial</span>
+    <div class="hud-left">
+      <div class="pill">
+        <span class="phase-dot"></span>
+        <span id="phaseLabel">Phase 1 &middot; Tutorial</span>
+      </div>
+      <div class="phase-switch" aria-label="Select phase">
+        <button class="phase-btn active" id="phase1Btn" type="button">1</button>
+        <button class="phase-btn" id="phase2Btn" type="button">2</button>
+      </div>
     </div>
     <div class="pill counter">
       Targets <strong id="targetCount">0 / 3</strong>
@@ -154,8 +208,9 @@
   </div>
 
   <div class="complete-banner" id="completeBanner">
-    <span class="complete-text">Phase 1 Complete!</span>
-    <button class="btn" id="replayBtn" type="button">Replay</button>
+    <span class="complete-text" id="completeText">Phase 1 Complete!</span>
+    <button class="btn btn-secondary" id="replayBtn" type="button">Replay</button>
+    <button class="btn" id="nextBtn" type="button">Next Phase</button>
   </div>
 
   <canvas id="game"></canvas>
@@ -165,8 +220,13 @@
       const canvas = document.getElementById("game");
       const ctx = canvas.getContext("2d");
       const targetCountEl = document.getElementById("targetCount");
+      const phaseLabelEl = document.getElementById("phaseLabel");
       const completeBanner = document.getElementById("completeBanner");
+      const completeTextEl = document.getElementById("completeText");
       const replayBtn = document.getElementById("replayBtn");
+      const nextBtn = document.getElementById("nextBtn");
+      const phase1Btn = document.getElementById("phase1Btn");
+      const phase2Btn = document.getElementById("phase2Btn");
 
       let width = 0;
       let height = 0;
@@ -210,7 +270,9 @@
       }
 
       // Game entities
+      let currentPhase = 1;
       let triggerOrb = null;
+      let chainOrbs = [];
       let targets = [];
       let shockwaves = [];
       let particles = [];
@@ -234,7 +296,7 @@
         }
       }
 
-      function computeLayout() {
+      function computeLayout(phase = currentPhase) {
         const cx = width * 0.5;
         const cy = height * 0.5;
         const scale = Math.min(width, height);
@@ -242,26 +304,78 @@
 
         const orbRadius = Math.max(24, Math.min(34, unit * 0.3));
         const targetRadius = Math.max(18, Math.min(25, unit * 0.23));
-        const burstMaxRadius = unit * 2.55;
+        const chainRadius = Math.max(18, Math.min(24, unit * 0.21));
 
-        // Place trigger orb slightly left of center, cluster of 3 targets right beside it
+        if (phase === 2) {
+          // Open, forgiving chain reaction layout:
+          // Trigger orb -> 3 nearby chain orbs -> 1 target orb
+          const orbX = cx - unit * 1.95;
+          const orbY = cy + unit * 0.18;
+          const burstMaxRadius = unit * 1.95;
+          const chainBurstRadius = unit * 1.85;
+
+          const chainPositions = [
+            { x: cx - unit * 0.78, y: cy - unit * 0.32 },
+            { x: cx + unit * 0.12, y: cy + unit * 0.34 },
+            { x: cx + unit * 0.92, y: cy - unit * 0.28 }
+          ];
+
+          const targetPositions = [
+            { x: cx + unit * 1.95, y: cy + unit * 0.04 }
+          ];
+
+          return {
+            orbX,
+            orbY,
+            orbRadius,
+            burstMaxRadius,
+            chainRadius,
+            chainBurstRadius,
+            chainPositions,
+            targetRadius,
+            targetPositions,
+            hintText: "Activated orbs trigger nearby orbs",
+            label: "Phase 2 · Chain"
+          };
+        }
+
+        // Phase 1: One trigger orb near a small cluster of 3 targets
+        const burstMaxRadius = unit * 2.55;
         const orbX = cx - unit * 0.92;
         const orbY = cy + unit * 0.08;
-
         const clusterX = cx + unit * 0.62;
         const clusterY = cy - unit * 0.02;
 
-        const targetOffsets = [
-          { dx: -unit * 0.28, dy: -unit * 0.64 },
-          { dx: unit * 0.56, dy: -unit * 0.06 },
-          { dx: -unit * 0.16, dy: unit * 0.62 }
+        const targetPositions = [
+          { x: clusterX - unit * 0.28, y: clusterY - unit * 0.64 },
+          { x: clusterX + unit * 0.56, y: clusterY - unit * 0.06 },
+          { x: clusterX - unit * 0.16, y: clusterY + unit * 0.62 }
         ];
 
-        return { orbX, orbY, orbRadius, burstMaxRadius, clusterX, clusterY, targetRadius, targetOffsets };
+        return {
+          orbX,
+          orbY,
+          orbRadius,
+          burstMaxRadius,
+          chainRadius,
+          chainBurstRadius: unit * 1.6,
+          chainPositions: [],
+          targetRadius,
+          targetPositions,
+          hintText: "Tap or click the orb",
+          label: "Phase 1 · Tutorial"
+        };
+      }
+
+      function setPhase(phase) {
+        currentPhase = phase;
+        phase1Btn.classList.toggle("active", phase === 1);
+        phase2Btn.classList.toggle("active", phase === 2);
+        resetPhase();
       }
 
       function resetPhase() {
-        const layout = computeLayout();
+        const layout = computeLayout(currentPhase);
         phaseState = "ready";
         hintAlpha = 1;
         shockwaves = [];
@@ -269,26 +383,44 @@
         shakeTime = 0;
         shakeMag = 0;
 
+        phaseLabelEl.textContent = layout.label;
+        nextBtn.style.display = currentPhase === 1 ? "inline-flex" : "none";
+        completeTextEl.textContent = `Phase ${currentPhase} Complete!`;
+
         triggerOrb = {
           x: layout.orbX,
           y: layout.orbY,
           r: layout.orbRadius,
           maxBurst: layout.burstMaxRadius,
           triggered: false,
-          fade: 1
+          fade: 1,
+          hintText: layout.hintText
         };
 
-        targets = layout.targetOffsets.map((offset, idx) => ({
-          x: layout.clusterX + offset.dx,
-          y: layout.clusterY + offset.dy,
-          baseX: layout.clusterX + offset.dx,
-          baseY: layout.clusterY + offset.dy,
+        chainOrbs = layout.chainPositions.map((pos, idx) => ({
+          x: pos.x,
+          y: pos.y,
+          baseX: pos.x,
+          baseY: pos.y,
+          r: layout.chainRadius,
+          maxBurst: layout.chainBurstRadius,
+          activated: false,
+          pulse: 0,
+          bobPhase: idx * 1.8 + 0.5,
+          pitch: [440.0, 523.25, 659.25][idx % 3] // A4, C5, E5
+        }));
+
+        targets = layout.targetPositions.map((pos, idx) => ({
+          x: pos.x,
+          y: pos.y,
+          baseX: pos.x,
+          baseY: pos.y,
           r: layout.targetRadius,
           activated: false,
           activateTime: 0,
           pulse: 0,
           bobPhase: idx * 2.1,
-          pitch: [523.25, 659.25, 783.99][idx] // C5, E5, G5
+          pitch: currentPhase === 2 ? 783.99 : [523.25, 659.25, 783.99][idx] // C5, E5, G5
         }));
 
         updateCounter();
@@ -309,15 +441,25 @@
           resetPhase();
         } else {
           // Keep positions proportionally anchored on resize mid-burst/complete
-          const layout = computeLayout();
+          const layout = computeLayout(currentPhase);
           triggerOrb.x = layout.orbX;
           triggerOrb.y = layout.orbY;
           triggerOrb.r = layout.orbRadius;
           triggerOrb.maxBurst = layout.burstMaxRadius;
+          chainOrbs.forEach((c, i) => {
+            if (layout.chainPositions[i]) {
+              c.baseX = layout.chainPositions[i].x;
+              c.baseY = layout.chainPositions[i].y;
+              c.r = layout.chainRadius;
+              c.maxBurst = layout.chainBurstRadius;
+            }
+          });
           targets.forEach((t, i) => {
-            t.baseX = layout.clusterX + layout.targetOffsets[i].dx;
-            t.baseY = layout.clusterY + layout.targetOffsets[i].dy;
-            t.r = layout.targetRadius;
+            if (layout.targetPositions[i]) {
+              t.baseX = layout.targetPositions[i].x;
+              t.baseY = layout.targetPositions[i].y;
+              t.r = layout.targetRadius;
+            }
           });
         }
       }
@@ -380,6 +522,30 @@
         spawnBurstParticles(triggerOrb.x, triggerOrb.y, "#38bdf8", 24, 90, 260);
         spawnBurstParticles(triggerOrb.x, triggerOrb.y, "#e0f2fe", 10, 40, 140);
         playTone(392.0, 0.28, "triangle", 0.14); // G4
+      }
+
+      function activateChainOrb(orb) {
+        if (orb.activated) return;
+        orb.activated = true;
+        orb.pulse = 1;
+
+        shakeTime = Math.max(shakeTime, 0.14);
+        shakeMag = Math.max(shakeMag, 4);
+
+        shockwaves.push({
+          x: orb.x,
+          y: orb.y,
+          r: orb.r * 0.85,
+          maxR: orb.maxBurst,
+          speed: orb.maxBurst * 1.12,
+          color: "192, 132, 252",
+          lineWidth: 4,
+          isTrigger: true
+        });
+
+        spawnBurstParticles(orb.x, orb.y, "#c084fc", 18, 70, 210);
+        spawnBurstParticles(orb.x, orb.y, "#f3e8ff", 8, 35, 115);
+        playTone(orb.pitch, 0.28, "triangle", 0.12);
       }
 
       function activateTarget(target) {
@@ -448,6 +614,9 @@
       });
 
       replayBtn.addEventListener("click", resetPhase);
+      nextBtn.addEventListener("click", () => setPhase(2));
+      phase1Btn.addEventListener("click", () => setPhase(1));
+      phase2Btn.addEventListener("click", () => setPhase(2));
 
       window.addEventListener("keydown", (e) => {
         if (e.key === "r" || e.key === "R") {
@@ -476,6 +645,16 @@
           shakeTime = Math.max(0, shakeTime - dt);
         }
 
+        // Update chain orbs gentle bobbing & pulse decay
+        for (const c of chainOrbs) {
+          const bobAmp = c.activated ? 2.0 : 3.6;
+          c.y = c.baseY + Math.sin(time * 1.9 + c.bobPhase) * bobAmp;
+          c.x = c.baseX + Math.cos(time * 1.3 + c.bobPhase) * 1.6;
+          if (c.pulse > 0) {
+            c.pulse = Math.max(0, c.pulse - dt * 2.4);
+          }
+        }
+
         // Update targets gentle bobbing & pulse decay
         for (const t of targets) {
           const bobAmp = t.activated ? 2.2 : 4.2;
@@ -486,12 +665,20 @@
           }
         }
 
-        // Update shockwaves and detect target activations
+        // Update shockwaves and detect chain & target activations
         for (let i = shockwaves.length - 1; i >= 0; i--) {
           const sw = shockwaves[i];
           sw.r += sw.speed * dt;
 
           if (sw.isTrigger) {
+            for (const c of chainOrbs) {
+              if (!c.activated) {
+                const dist = Math.hypot(c.x - sw.x, c.y - sw.y);
+                if (sw.r >= dist - c.r * 0.45) {
+                  activateChainOrb(c);
+                }
+              }
+            }
             for (const t of targets) {
               if (!t.activated) {
                 const dist = Math.hypot(t.x - sw.x, t.y - sw.y);
@@ -521,13 +708,12 @@
         }
       }
 
-      function drawHint(x, y, orbR, alpha) {
+      function drawHint(x, y, orbR, alpha, text) {
         if (alpha <= 0.01) return;
 
         ctx.save();
         ctx.globalAlpha = alpha;
 
-        const text = "Tap or click the orb";
         ctx.font = '600 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
         const textWidth = ctx.measureText(text).width;
         const padX = 14;
@@ -590,7 +776,7 @@
           ctx.fill();
         }
 
-        // Subtle dashed range guide around trigger orb while ready
+        // Subtle dashed range guides while ready
         if (triggerOrb && phaseState === "ready") {
           ctx.save();
           ctx.beginPath();
@@ -599,6 +785,16 @@
           ctx.lineWidth = 1.5;
           ctx.setLineDash([7, 9]);
           ctx.stroke();
+
+          // Softly preview chain orb ranges in Phase 2
+          for (const c of chainOrbs) {
+            ctx.beginPath();
+            ctx.arc(c.x, c.y, c.maxBurst, 0, Math.PI * 2);
+            ctx.strokeStyle = "rgba(192, 132, 252, 0.11)";
+            ctx.lineWidth = 1.25;
+            ctx.stroke();
+          }
+
           ctx.setLineDash([]);
           ctx.restore();
         }
@@ -615,6 +811,62 @@
           ctx.shadowColor = `rgba(${sw.color}, ${alpha})`;
           ctx.shadowBlur = 18;
           ctx.stroke();
+          ctx.restore();
+        }
+
+        // Chain Orbs
+        for (const c of chainOrbs) {
+          ctx.save();
+          const scale = 1 + c.pulse * 0.25;
+          const r = c.r * scale;
+
+          const glow = ctx.createRadialGradient(c.x, c.y, r * 0.2, c.x, c.y, r * 2.1);
+          if (c.activated) {
+            glow.addColorStop(0, "rgba(192, 132, 252, 0.58)");
+            glow.addColorStop(1, "rgba(192, 132, 252, 0)");
+          } else {
+            glow.addColorStop(0, "rgba(167, 139, 250, 0.34)");
+            glow.addColorStop(1, "rgba(167, 139, 250, 0)");
+          }
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, r * 2.1, 0, Math.PI * 2);
+          ctx.fill();
+
+          const bodyGrad = ctx.createRadialGradient(
+            c.x - r * 0.3,
+            c.y - r * 0.3,
+            r * 0.12,
+            c.x,
+            c.y,
+            r
+          );
+          if (c.activated) {
+            bodyGrad.addColorStop(0, "#f3e8ff");
+            bodyGrad.addColorStop(0.55, "#c084fc");
+            bodyGrad.addColorStop(1, "#7e22ce");
+          } else {
+            bodyGrad.addColorStop(0, "#ede9fe");
+            bodyGrad.addColorStop(0.6, "#8b5cf6");
+            bodyGrad.addColorStop(1, "#5b21b6");
+          }
+
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+          ctx.fillStyle = bodyGrad;
+          ctx.fill();
+
+          // Concentric dashed ring to distinguish chain orbs
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, r + 4, 0, Math.PI * 2);
+          ctx.strokeStyle = c.activated
+            ? "rgba(243, 232, 255, 0.75)"
+            : "rgba(196, 181, 253, 0.42)";
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 4]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
           ctx.restore();
         }
 
@@ -753,7 +1005,9 @@
 
         // Tutorial hint near the trigger orb
         if (triggerOrb) {
-          drawHint(triggerOrb.x, triggerOrb.y, triggerOrb.r, hintAlpha);
+          const hintX = currentPhase === 2 ? width * 0.5 : triggerOrb.x;
+          const hintY = currentPhase === 2 ? triggerOrb.y + triggerOrb.r * 0.8 : triggerOrb.y;
+          drawHint(hintX, hintY, triggerOrb.r, hintAlpha, triggerOrb.hintText);
         }
 
         ctx.restore();
