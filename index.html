@@ -207,6 +207,7 @@
         <button class="phase-btn" id="phase7Btn" type="button">7</button>
         <button class="phase-btn" id="phase8Btn" type="button">8</button>
         <button class="phase-btn" id="phase9Btn" type="button">9</button>
+        <button class="phase-btn" id="phase10Btn" type="button">10</button>
       </div>
     </div>
     <div class="pill counter">
@@ -241,6 +242,7 @@
       const phase7Btn = document.getElementById("phase7Btn");
       const phase8Btn = document.getElementById("phase8Btn");
       const phase9Btn = document.getElementById("phase9Btn");
+      const phase10Btn = document.getElementById("phase10Btn");
 
       let width = 0;
       let height = 0;
@@ -354,6 +356,80 @@
         const orbRadius = Math.max(24, Math.min(34, unit * 0.3));
         const targetRadius = Math.max(18, Math.min(25, unit * 0.23));
         const chainRadius = Math.max(18, Math.min(24, unit * 0.21));
+
+        if (phase === 10) {
+          // Finale combining moving targets, one slow-moving hazard, and one static obstacle.
+          // Fair timing window with a clear upper route across the static wall.
+          const wallW = Math.max(20, unit * 0.24);
+          const staticH = unit * 1.65;
+          const hazardH = unit * 1.25;
+
+          const burstMaxRadius = unit * 1.55;
+          const chainBurstRadius = unit * 1.82;
+
+          const chainPositions = [
+            { x: cx - unit * 1.12, y: cy - unit * 0.55 },
+            { x: cx - unit * 0.02, y: cy - unit * 0.92 },
+            { x: cx + unit * 1.28, y: cy - unit * 0.35 }
+          ];
+
+          const targetPositions = [
+            {
+              x: cx - unit * 1.98,
+              y: cy + unit * 0.32,
+              moveAmpY: unit * 0.9,
+              moveSpeed: 0.72,
+              movePhase: 0.2
+            },
+            {
+              x: cx + unit * 2.02,
+              y: cy + unit * 0.55,
+              moveAmpY: unit * 0.75,
+              moveSpeed: 0.68,
+              movePhase: 1.4
+            },
+            {
+              x: cx + unit * 1.92,
+              y: cy - unit * 1.15
+            }
+          ];
+
+          return {
+            freePlace: true,
+            orbX: cx - unit * 1.12,
+            orbY: cy + unit * 0.1,
+            orbRadius,
+            burstMaxRadius,
+            chainRadius,
+            chainBurstRadius,
+            chainPositions,
+            targetRadius,
+            targetPositions,
+            walls: [
+              // Static obstacle on the lower-center left
+              {
+                x: cx - unit * 0.68 - wallW * 0.5,
+                y: cy + unit * 0.12,
+                w: wallW,
+                h: staticH
+              },
+              // Slow-moving hazard guarding the right bridge
+              {
+                x: cx + unit * 0.62 - wallW * 0.5,
+                y: cy - hazardH * 0.5,
+                baseY: cy - hazardH * 0.5,
+                w: wallW,
+                h: hazardH,
+                isHazard: true,
+                moveAmpY: unit * 1.35,
+                moveSpeed: 0.68,
+                movePhase: 0
+              }
+            ],
+            hintText: "Wait for the hazard gap & hit all 3 targets",
+            label: "Phase 10 · Finale"
+          };
+        }
 
         if (phase === 9) {
           // Targets move in a predictable circular pattern around a central chain orb.
@@ -710,6 +786,7 @@
         phase7Btn.classList.toggle("active", phase === 7);
         phase8Btn.classList.toggle("active", phase === 8);
         phase9Btn.classList.toggle("active", phase === 9);
+        phase10Btn.classList.toggle("active", phase === 10);
         resetPhase();
       }
 
@@ -727,9 +804,13 @@
         phaseHintText = layout.hintText;
 
         phaseLabelEl.textContent = layout.label;
-        nextBtn.style.display = currentPhase < 9 ? "inline-flex" : "none";
+        nextBtn.style.display = currentPhase < 10 ? "inline-flex" : "none";
         completeTextEl.textContent =
-          currentPhase === 7 ? "Perfect Sync! Both Caught!" : `Phase ${currentPhase} Complete!`;
+          currentPhase === 10
+            ? "All 10 Phases Complete!"
+            : currentPhase === 7
+              ? "Perfect Sync! Both Caught!"
+              : `Phase ${currentPhase} Complete!`;
         completeBanner.style.borderColor = "rgba(52, 211, 153, 0.45)";
 
         if (freePlaceMode) {
@@ -1024,7 +1105,7 @@
 
       replayBtn.addEventListener("click", resetPhase);
       nextBtn.addEventListener("click", () => {
-        if (currentPhase < 9) setPhase(currentPhase + 1);
+        if (currentPhase < 10) setPhase(currentPhase + 1);
       });
       phase1Btn.addEventListener("click", () => setPhase(1));
       phase2Btn.addEventListener("click", () => setPhase(2));
@@ -1035,6 +1116,7 @@
       phase7Btn.addEventListener("click", () => setPhase(7));
       phase8Btn.addEventListener("click", () => setPhase(8));
       phase9Btn.addEventListener("click", () => setPhase(9));
+      phase10Btn.addEventListener("click", () => setPhase(10));
 
       window.addEventListener("keydown", (e) => {
         if (e.key === "r" || e.key === "R") {
