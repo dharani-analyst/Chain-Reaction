@@ -206,6 +206,7 @@
         <button class="phase-btn" id="phase6Btn" type="button">6</button>
         <button class="phase-btn" id="phase7Btn" type="button">7</button>
         <button class="phase-btn" id="phase8Btn" type="button">8</button>
+        <button class="phase-btn" id="phase9Btn" type="button">9</button>
       </div>
     </div>
     <div class="pill counter">
@@ -239,6 +240,7 @@
       const phase6Btn = document.getElementById("phase6Btn");
       const phase7Btn = document.getElementById("phase7Btn");
       const phase8Btn = document.getElementById("phase8Btn");
+      const phase9Btn = document.getElementById("phase9Btn");
 
       let width = 0;
       let height = 0;
@@ -352,6 +354,41 @@
         const orbRadius = Math.max(24, Math.min(34, unit * 0.3));
         const targetRadius = Math.max(18, Math.min(25, unit * 0.23));
         const chainRadius = Math.max(18, Math.min(24, unit * 0.21));
+
+        if (phase === 9) {
+          // Targets move in a predictable circular pattern around a central chain orb.
+          // Player times one free-place trigger to catch the targets as they pass.
+          const burstMaxRadius = unit * 1.45;
+          const chainBurstRadius = unit * 1.78;
+          const orbitRadius = unit * 1.38;
+
+          const chainPositions = [
+            { x: cx, y: cy }
+          ];
+
+          const targetPositions = [0, 1, 2].map((i) => ({
+            x: cx,
+            y: cy,
+            orbitRadius,
+            orbitSpeed: 0.95,
+            orbitAngle: (Math.PI * 2 * i) / 3
+          }));
+
+          return {
+            freePlace: true,
+            orbX: cx,
+            orbY: cy,
+            orbRadius,
+            burstMaxRadius,
+            chainRadius,
+            chainBurstRadius,
+            chainPositions,
+            targetRadius,
+            targetPositions,
+            hintText: "Time your trigger to catch the orbiting targets",
+            label: "Phase 9 · Orbit"
+          };
+        }
 
         if (phase === 8) {
           // Slow-moving hazard that temporarily blocks bursts along the center line.
@@ -672,6 +709,7 @@
         phase6Btn.classList.toggle("active", phase === 6);
         phase7Btn.classList.toggle("active", phase === 7);
         phase8Btn.classList.toggle("active", phase === 8);
+        phase9Btn.classList.toggle("active", phase === 9);
         resetPhase();
       }
 
@@ -689,7 +727,7 @@
         phaseHintText = layout.hintText;
 
         phaseLabelEl.textContent = layout.label;
-        nextBtn.style.display = currentPhase < 8 ? "inline-flex" : "none";
+        nextBtn.style.display = currentPhase < 9 ? "inline-flex" : "none";
         completeTextEl.textContent =
           currentPhase === 7 ? "Perfect Sync! Both Caught!" : `Phase ${currentPhase} Complete!`;
         completeBanner.style.borderColor = "rgba(52, 211, 153, 0.45)";
@@ -737,6 +775,9 @@
           moveAmpY: pos.moveAmpY || 0,
           moveSpeed: pos.moveSpeed || 0,
           movePhase: pos.movePhase || 0,
+          orbitRadius: pos.orbitRadius || 0,
+          orbitSpeed: pos.orbitSpeed || 0,
+          orbitAngle: pos.orbitAngle || 0,
           pitch: currentPhase === 2 || currentPhase === 6 ? 783.99 : [523.25, 659.25, 783.99][idx] // C5, E5, G5
         }));
 
@@ -983,7 +1024,7 @@
 
       replayBtn.addEventListener("click", resetPhase);
       nextBtn.addEventListener("click", () => {
-        if (currentPhase < 8) setPhase(currentPhase + 1);
+        if (currentPhase < 9) setPhase(currentPhase + 1);
       });
       phase1Btn.addEventListener("click", () => setPhase(1));
       phase2Btn.addEventListener("click", () => setPhase(2));
@@ -993,6 +1034,7 @@
       phase6Btn.addEventListener("click", () => setPhase(6));
       phase7Btn.addEventListener("click", () => setPhase(7));
       phase8Btn.addEventListener("click", () => setPhase(8));
+      phase9Btn.addEventListener("click", () => setPhase(9));
 
       window.addEventListener("keydown", (e) => {
         if (e.key === "r" || e.key === "R") {
@@ -1038,10 +1080,14 @@
           }
         }
 
-        // Update targets gentle bobbing, optional patrol movement & pulse decay
+        // Update targets gentle bobbing, optional patrol/orbit movement & pulse decay
         for (const t of targets) {
           const bobAmp = t.activated ? 2.2 : 4.2;
-          if (t.moveAmpX || t.moveAmpY) {
+          if (t.orbitRadius) {
+            const angle = t.orbitAngle + time * t.orbitSpeed;
+            t.x = t.baseX + Math.cos(angle) * t.orbitRadius;
+            t.y = t.baseY + Math.sin(angle) * t.orbitRadius;
+          } else if (t.moveAmpX || t.moveAmpY) {
             const m = Math.sin(time * t.moveSpeed + t.movePhase);
             t.x = t.baseX + m * t.moveAmpX;
             t.y = t.baseY + m * t.moveAmpY + Math.sin(time * 2.1 + t.bobPhase) * (bobAmp * 0.5);
@@ -1348,9 +1394,24 @@
           ctx.restore();
         }
 
-        // Subtle dashed path line for any moving targets
+        // Subtle dashed path line for any moving or orbiting targets
+        const drawnOrbits = new Set();
         for (const t of targets) {
-          if (t.moveAmpX || t.moveAmpY) {
+          if (t.orbitRadius) {
+            const key = `${Math.round(t.baseX)},${Math.round(t.baseY)},${Math.round(t.orbitRadius)}`;
+            if (!drawnOrbits.has(key)) {
+              drawnOrbits.add(key);
+              ctx.save();
+              ctx.beginPath();
+              ctx.arc(t.baseX, t.baseY, t.orbitRadius, 0, Math.PI * 2);
+              ctx.strokeStyle = "rgba(251, 191, 36, 0.24)";
+              ctx.lineWidth = 2;
+              ctx.setLineDash([6, 8]);
+              ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.restore();
+            }
+          } else if (t.moveAmpX || t.moveAmpY) {
             ctx.save();
             ctx.beginPath();
             ctx.moveTo(t.baseX - t.moveAmpX, t.baseY - t.moveAmpY);
