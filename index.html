@@ -214,6 +214,7 @@
         <button class="phase-btn" id="phase12Btn" type="button">12</button>
         <button class="phase-btn" id="phase13Btn" type="button">13</button>
         <button class="phase-btn" id="phase14Btn" type="button">14</button>
+        <button class="phase-btn" id="phase15Btn" type="button">15</button>
       </div>
     </div>
     <div class="pill counter">
@@ -253,6 +254,7 @@
       const phase12Btn = document.getElementById("phase12Btn");
       const phase13Btn = document.getElementById("phase13Btn");
       const phase14Btn = document.getElementById("phase14Btn");
+      const phase15Btn = document.getElementById("phase15Btn");
 
       let width = 0;
       let height = 0;
@@ -367,6 +369,38 @@
         const orbRadius = Math.max(24, Math.min(34, unit * 0.3));
         const targetRadius = Math.max(18, Math.min(25, unit * 0.23));
         const chainRadius = Math.max(18, Math.min(24, unit * 0.21));
+
+        if (phase === 15) {
+          // Precision challenge: two separated targets with just 2 chain orbs.
+          // Careful placement reaches both across the diagonal. Press R or Replay for instant retry.
+          const burstMaxRadius = unit * 1.18;
+          const chainBurstRadius = unit * 1.56;
+
+          const chainPositions = [
+            { x: cx - unit * 0.78, y: cy - unit * 0.36 },
+            { x: cx + unit * 0.78, y: cy + unit * 0.36 }
+          ];
+
+          const targetPositions = [
+            { x: cx - unit * 2.02, y: cy - unit * 0.92 },
+            { x: cx + unit * 2.02, y: cy + unit * 0.92 }
+          ];
+
+          return {
+            freePlace: true,
+            orbX: cx,
+            orbY: cy,
+            orbRadius,
+            burstMaxRadius,
+            chainRadius,
+            chainBurstRadius,
+            chainPositions,
+            targetRadius,
+            targetPositions,
+            hintText: "Place carefully between both chain orbs (R to retry)",
+            label: "Phase 15 · Precision"
+          };
+        }
 
         if (phase === 14) {
           // Two simultaneous targets + slow-moving hazard guarding the lane.
@@ -963,6 +997,7 @@
         phase12Btn.classList.toggle("active", phase === 12);
         phase13Btn.classList.toggle("active", phase === 13);
         phase14Btn.classList.toggle("active", phase === 14);
+        phase15Btn.classList.toggle("active", phase === 15);
         resetPhase();
       }
 
@@ -981,7 +1016,7 @@
         simultaneousWindow = layout.simultaneousWindow || 0;
 
         phaseLabelEl.textContent = layout.label;
-        nextBtn.style.display = currentPhase < 14 ? "inline-flex" : "none";
+        nextBtn.style.display = currentPhase < 15 ? "inline-flex" : "none";
         completeTextEl.textContent =
           currentPhase === 11
             ? "Synced! Both Activated Together!"
@@ -1296,7 +1331,7 @@
 
       replayBtn.addEventListener("click", resetPhase);
       nextBtn.addEventListener("click", () => {
-        if (currentPhase < 14) setPhase(currentPhase + 1);
+        if (currentPhase < 15) setPhase(currentPhase + 1);
       });
       phase1Btn.addEventListener("click", () => setPhase(1));
       phase2Btn.addEventListener("click", () => setPhase(2));
@@ -1312,6 +1347,7 @@
       phase12Btn.addEventListener("click", () => setPhase(12));
       phase13Btn.addEventListener("click", () => setPhase(13));
       phase14Btn.addEventListener("click", () => setPhase(14));
+      phase15Btn.addEventListener("click", () => setPhase(15));
 
       window.addEventListener("keydown", (e) => {
         if (e.key === "r" || e.key === "R") {
