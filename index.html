@@ -202,6 +202,7 @@
         <button class="phase-btn" id="phase2Btn" type="button">2</button>
         <button class="phase-btn" id="phase3Btn" type="button">3</button>
         <button class="phase-btn" id="phase4Btn" type="button">4</button>
+        <button class="phase-btn" id="phase5Btn" type="button">5</button>
       </div>
     </div>
     <div class="pill counter">
@@ -231,6 +232,7 @@
       const phase2Btn = document.getElementById("phase2Btn");
       const phase3Btn = document.getElementById("phase3Btn");
       const phase4Btn = document.getElementById("phase4Btn");
+      const phase5Btn = document.getElementById("phase5Btn");
 
       let width = 0;
       let height = 0;
@@ -344,6 +346,46 @@
         const orbRadius = Math.max(24, Math.min(34, unit * 0.3));
         const targetRadius = Math.max(18, Math.min(25, unit * 0.23));
         const chainRadius = Math.max(18, Math.min(24, unit * 0.21));
+
+        if (phase === 5) {
+          // Beginner-level challenge: one trigger shot, spaced targets, and one static obstacle.
+          const wallW = Math.max(20, unit * 0.24);
+          const wallH = unit * 1.95;
+          const wallX = cx - wallW * 0.5;
+          const wallY = cy - wallH * 0.5;
+
+          const burstMaxRadius = unit * 1.5;
+          const chainBurstRadius = unit * 1.72;
+
+          const chainPositions = [
+            { x: cx - unit * 1.15, y: cy - unit * 0.85 },
+            { x: cx, y: cy - unit * 1.52 },
+            { x: cx + unit * 1.18, y: cy - unit * 0.78 },
+            { x: cx + unit * 1.05, y: cy + unit * 0.78 }
+          ];
+
+          const targetPositions = [
+            { x: cx - unit * 2.05, y: cy + unit * 0.35 },
+            { x: cx + unit * 2.05, y: cy - unit * 0.15 },
+            { x: cx - unit * 0.05, y: cy + unit * 1.58 }
+          ];
+
+          return {
+            freePlace: true,
+            orbX: cx - unit * 1.1,
+            orbY: cy + unit * 0.2,
+            orbRadius,
+            burstMaxRadius,
+            chainRadius,
+            chainBurstRadius,
+            chainPositions,
+            targetRadius,
+            targetPositions,
+            walls: [{ x: wallX, y: wallY, w: wallW, h: wallH }],
+            hintText: "One shot — route the chain around the wall",
+            label: "Phase 5 · Challenge"
+          };
+        }
 
         if (phase === 4) {
           // Stationary wall dividing the targets, with a clear chain route over the top.
@@ -486,6 +528,7 @@
         phase2Btn.classList.toggle("active", phase === 2);
         phase3Btn.classList.toggle("active", phase === 3);
         phase4Btn.classList.toggle("active", phase === 4);
+        phase5Btn.classList.toggle("active", phase === 5);
         resetPhase();
       }
 
@@ -503,7 +546,7 @@
         phaseHintText = layout.hintText;
 
         phaseLabelEl.textContent = layout.label;
-        nextBtn.style.display = currentPhase < 4 ? "inline-flex" : "none";
+        nextBtn.style.display = currentPhase < 5 ? "inline-flex" : "none";
         completeTextEl.textContent = `Phase ${currentPhase} Complete!`;
         completeBanner.style.borderColor = "rgba(52, 211, 153, 0.45)";
 
@@ -792,12 +835,13 @@
 
       replayBtn.addEventListener("click", resetPhase);
       nextBtn.addEventListener("click", () => {
-        if (currentPhase < 4) setPhase(currentPhase + 1);
+        if (currentPhase < 5) setPhase(currentPhase + 1);
       });
       phase1Btn.addEventListener("click", () => setPhase(1));
       phase2Btn.addEventListener("click", () => setPhase(2));
       phase3Btn.addEventListener("click", () => setPhase(3));
       phase4Btn.addEventListener("click", () => setPhase(4));
+      phase5Btn.addEventListener("click", () => setPhase(5));
 
       window.addEventListener("keydown", (e) => {
         if (e.key === "r" || e.key === "R") {
