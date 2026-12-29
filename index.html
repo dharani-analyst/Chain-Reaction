@@ -1,4 +1,4 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 
 <head>
@@ -216,6 +216,7 @@
         <button class="phase-btn" id="phase14Btn" type="button">14</button>
         <button class="phase-btn" id="phase15Btn" type="button">15</button>
         <button class="phase-btn" id="phase16Btn" type="button">16</button>
+        <button class="phase-btn" id="phase17Btn" type="button">17</button>
       </div>
     </div>
     <div class="pill counter">
@@ -257,6 +258,7 @@
       const phase14Btn = document.getElementById("phase14Btn");
       const phase15Btn = document.getElementById("phase15Btn");
       const phase16Btn = document.getElementById("phase16Btn");
+      const phase17Btn = document.getElementById("phase17Btn");
 
       let width = 0;
       let height = 0;
@@ -371,6 +373,38 @@
         const orbRadius = Math.max(24, Math.min(34, unit * 0.3));
         const targetRadius = Math.max(18, Math.min(25, unit * 0.23));
         const chainRadius = Math.max(18, Math.min(24, unit * 0.21));
+
+        if (phase === 17) {
+          // One explosive orb among regular targets creating a much larger fiery burst.
+          const burstMaxRadius = unit * 1.25;
+          const chainBurstRadius = unit * 2.85;
+
+          const chainPositions = [
+            { x: cx, y: cy, isExplosive: true }
+          ];
+
+          const targetPositions = [
+            { x: cx - unit * 2.05, y: cy - unit * 0.95 },
+            { x: cx + unit * 2.05, y: cy - unit * 0.95 },
+            { x: cx - unit * 1.95, y: cy + unit * 1.05 },
+            { x: cx + unit * 1.95, y: cy + unit * 1.05 }
+          ];
+
+          return {
+            freePlace: true,
+            orbX: cx,
+            orbY: cy,
+            orbRadius,
+            burstMaxRadius,
+            chainRadius: chainRadius * 1.22,
+            chainBurstRadius,
+            chainPositions,
+            targetRadius,
+            targetPositions,
+            hintText: "Trigger the orange explosive orb for a massive burst",
+            label: "Phase 17 · Explosive"
+          };
+        }
 
         if (phase === 16) {
           // Introduces an armored target requiring 2 burst hits to activate.
@@ -1032,6 +1066,7 @@
         phase14Btn.classList.toggle("active", phase === 14);
         phase15Btn.classList.toggle("active", phase === 15);
         phase16Btn.classList.toggle("active", phase === 16);
+        phase17Btn.classList.toggle("active", phase === 17);
         resetPhase();
       }
 
@@ -1050,7 +1085,7 @@
         simultaneousWindow = layout.simultaneousWindow || 0;
 
         phaseLabelEl.textContent = layout.label;
-        nextBtn.style.display = currentPhase < 16 ? "inline-flex" : "none";
+        nextBtn.style.display = currentPhase < 17 ? "inline-flex" : "none";
         completeTextEl.textContent =
           currentPhase === 11
             ? "Synced! Both Activated Together!"
@@ -1084,6 +1119,7 @@
           baseY: pos.y,
           r: layout.chainRadius,
           maxBurst: layout.chainBurstRadius,
+          isExplosive: Boolean(pos.isExplosive),
           activated: false,
           pulse: 0,
           bobPhase: idx * 1.8 + 0.5,
@@ -1257,6 +1293,37 @@
         orb.activated = true;
         orb.pulse = 1;
 
+        if (orb.isExplosive) {
+          shakeTime = Math.max(shakeTime, 0.34);
+          shakeMag = Math.max(shakeMag, 9);
+
+          shockwaves.push({
+            x: orb.x,
+            y: orb.y,
+            r: orb.r * 0.9,
+            maxR: orb.maxBurst,
+            speed: orb.maxBurst * 1.05,
+            color: "249, 115, 22",
+            lineWidth: 7,
+            isTrigger: true
+          });
+          shockwaves.push({
+            x: orb.x,
+            y: orb.y,
+            r: orb.r * 0.5,
+            maxR: orb.maxBurst * 0.8,
+            speed: orb.maxBurst * 0.88,
+            color: "253, 224, 71",
+            lineWidth: 3.5,
+            isTrigger: false
+          });
+
+          spawnBurstParticles(orb.x, orb.y, "#f97316", 34, 110, 320);
+          spawnBurstParticles(orb.x, orb.y, "#fde047", 18, 60, 200);
+          playTone(196.0, 0.42, "sawtooth", 0.14);
+          return;
+        }
+
         shakeTime = Math.max(shakeTime, 0.14);
         shakeMag = Math.max(shakeMag, 4);
 
@@ -1381,7 +1448,7 @@
 
       replayBtn.addEventListener("click", resetPhase);
       nextBtn.addEventListener("click", () => {
-        if (currentPhase < 16) setPhase(currentPhase + 1);
+        if (currentPhase < 17) setPhase(currentPhase + 1);
       });
       phase1Btn.addEventListener("click", () => setPhase(1));
       phase2Btn.addEventListener("click", () => setPhase(2));
@@ -1399,6 +1466,7 @@
       phase14Btn.addEventListener("click", () => setPhase(14));
       phase15Btn.addEventListener("click", () => setPhase(15));
       phase16Btn.addEventListener("click", () => setPhase(16));
+      phase17Btn.addEventListener("click", () => setPhase(17));
 
       window.addEventListener("keydown", (e) => {
         if (e.key === "r" || e.key === "R") {
@@ -1712,259 +1780,280 @@
           const r = c.r * scale;
 
           const glow = ctx.createRadialGradient(c.x, c.y, r * 0.2, c.x, c.y, r * 2.1);
-          if (c.activated) {
-            glow.addColorStop(0, "rgba(192, 132, 252, 0.58)");
-            glow.addColorStop(1, "rgba(192, 132, 252, 0)");
-          } else {
-            glow.addColorStop(0, "rgba(167, 139, 250, 0.34)");
-            glow.addColorStop(1, "rgba(167, 139, 250, 0)");
-          }
-          ctx.fillStyle = glow;
-          ctx.beginPath();
-          ctx.arc(c.x, c.y, r * 2.1, 0, Math.PI * 2);
-          ctx.fill();
+            if (c.isExplosive) {
+              glow.addColorStop(0, c.activated ? "rgba(251, 146, 60, 0.72)" : "rgba(249, 115, 22, 0.55)");
+              glow.addColorStop(1, "rgba(249, 115, 22, 0)");
+            } else if (c.activated) {
+              glow.addColorStop(0, "rgba(192, 132, 252, 0.58)");
+              glow.addColorStop(1, "rgba(192, 132, 252, 0)");
+            } else {
+              glow.addColorStop(0, "rgba(167, 139, 250, 0.34)");
+              glow.addColorStop(1, "rgba(167, 139, 250, 0)");
+            }
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(c.x, c.y, r * 2.1, 0, Math.PI * 2);
+            ctx.fill();
 
-          const bodyGrad = ctx.createRadialGradient(
-            c.x - r * 0.3,
-            c.y - r * 0.3,
-            r * 0.12,
-            c.x,
-            c.y,
-            r
-          );
-          if (c.activated) {
-            bodyGrad.addColorStop(0, "#f3e8ff");
-            bodyGrad.addColorStop(0.55, "#c084fc");
-            bodyGrad.addColorStop(1, "#7e22ce");
-          } else {
-            bodyGrad.addColorStop(0, "#ede9fe");
-            bodyGrad.addColorStop(0.6, "#8b5cf6");
-            bodyGrad.addColorStop(1, "#5b21b6");
-          }
+            const bodyGrad = ctx.createRadialGradient(
+              c.x - r * 0.3,
+              c.y - r * 0.3,
+              r * 0.12,
+              c.x,
+              c.y,
+              r
+            );
+              if (c.isExplosive) {
+                bodyGrad.addColorStop(0, "#fef08a");
+                bodyGrad.addColorStop(0.5, "#f97316");
+                bodyGrad.addColorStop(1, "#b91c1c");
+              } else if (c.activated) {
+                bodyGrad.addColorStop(0, "#f3e8ff");
+                bodyGrad.addColorStop(0.55, "#c084fc");
+                bodyGrad.addColorStop(1, "#7e22ce");
+              } else {
+                bodyGrad.addColorStop(0, "#ede9fe");
+                bodyGrad.addColorStop(0.6, "#8b5cf6");
+                bodyGrad.addColorStop(1, "#5b21b6");
+              }
 
-          ctx.beginPath();
-          ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
-          ctx.fillStyle = bodyGrad;
-          ctx.fill();
-
-          // Concentric dashed ring to distinguish chain orbs
-          ctx.beginPath();
-          ctx.arc(c.x, c.y, r + 4, 0, Math.PI * 2);
-          ctx.strokeStyle = c.activated
-            ? "rgba(243, 232, 255, 0.75)"
-            : "rgba(196, 181, 253, 0.42)";
-          ctx.lineWidth = 1.5;
-          ctx.setLineDash([4, 4]);
-          ctx.stroke();
-          ctx.setLineDash([]);
-
-          ctx.restore();
-        }
-
-        // Subtle dashed path line for any moving or orbiting targets
-        const drawnOrbits = new Set();
-        for (const t of targets) {
-          if (t.orbitRadius) {
-            const key = `${Math.round(t.baseX)},${Math.round(t.baseY)},${Math.round(t.orbitRadius)}`;
-            if (!drawnOrbits.has(key)) {
-              drawnOrbits.add(key);
-              ctx.save();
               ctx.beginPath();
-              ctx.arc(t.baseX, t.baseY, t.orbitRadius, 0, Math.PI * 2);
-              ctx.strokeStyle = "rgba(251, 191, 36, 0.24)";
-              ctx.lineWidth = 2;
-              ctx.setLineDash([6, 8]);
+              ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+              ctx.fillStyle = bodyGrad;
+              ctx.fill();
+
+              // Concentric dashed ring (bright orange pulsing ring for explosive orbs)
+              ctx.beginPath();
+              ctx.arc(c.x, c.y, r + 4, 0, Math.PI * 2);
+              ctx.strokeStyle = c.isExplosive
+                ? `rgba(253, 186, 116, ${0.65 + 0.3 * Math.sin(time * 6)})`
+                : c.activated
+                  ? "rgba(243, 232, 255, 0.75)"
+                  : "rgba(196, 181, 253, 0.42)";
+              ctx.lineWidth = c.isExplosive ? 2.5 : 1.5;
+              ctx.setLineDash([4, 4]);
               ctx.stroke();
               ctx.setLineDash([]);
+
+              if (c.isExplosive && !c.activated) {
+                // Simple crisp diamond spark icon inside explosive orb
+                ctx.beginPath();
+                ctx.moveTo(c.x, c.y - r * 0.42);
+                ctx.lineTo(c.x + r * 0.42, c.y);
+                ctx.lineTo(c.x, c.y + r * 0.42);
+                ctx.lineTo(c.x - r * 0.42, c.y);
+                ctx.closePath();
+                ctx.fillStyle = "rgba(255, 251, 235, 0.9)";
+                ctx.fill();
+              }
+
               ctx.restore();
             }
-          } else if (t.moveAmpX || t.moveAmpY) {
-            ctx.save();
-            ctx.beginPath();
-            ctx.moveTo(t.baseX - t.moveAmpX, t.baseY - t.moveAmpY);
-            ctx.lineTo(t.baseX + t.moveAmpX, t.baseY + t.moveAmpY);
-            ctx.strokeStyle = "rgba(251, 191, 36, 0.22)";
-            ctx.lineWidth = 2;
-            ctx.setLineDash([6, 8]);
-            ctx.stroke();
-            ctx.setLineDash([]);
-            ctx.restore();
-          }
-        }
 
-        // Targets
-        for (const t of targets) {
-          ctx.save();
-          const scale = 1 + t.pulse * 0.28;
-          const r = t.r * scale;
+            // Subtle dashed path line for any moving or orbiting targets
+            const drawnOrbits = new Set();
+            for (const t of targets) {
+              if (t.orbitRadius) {
+                const key = `${Math.round(t.baseX)},${Math.round(t.baseY)},${Math.round(t.orbitRadius)}`;
+                if (!drawnOrbits.has(key)) {
+                  drawnOrbits.add(key);
+                  ctx.save();
+                  ctx.beginPath();
+                  ctx.arc(t.baseX, t.baseY, t.orbitRadius, 0, Math.PI * 2);
+                  ctx.strokeStyle = "rgba(251, 191, 36, 0.24)";
+                  ctx.lineWidth = 2;
+                  ctx.setLineDash([6, 8]);
+                  ctx.stroke();
+                  ctx.setLineDash([]);
+                  ctx.restore();
+                }
+              } else if (t.moveAmpX || t.moveAmpY) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(t.baseX - t.moveAmpX, t.baseY - t.moveAmpY);
+                ctx.lineTo(t.baseX + t.moveAmpX, t.baseY + t.moveAmpY);
+                ctx.strokeStyle = "rgba(251, 191, 36, 0.22)";
+                ctx.lineWidth = 2;
+                ctx.setLineDash([6, 8]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.restore();
+              }
+            }
 
-          // Outer glow
-          const glow = ctx.createRadialGradient(t.x, t.y, r * 0.2, t.x, t.y, r * 2.2);
-          if (t.activated) {
-            glow.addColorStop(0, "rgba(52, 211, 153, 0.55)");
-            glow.addColorStop(1, "rgba(52, 211, 153, 0)");
-          } else {
-            glow.addColorStop(0, "rgba(251, 191, 36, 0.34)");
-            glow.addColorStop(1, "rgba(251, 191, 36, 0)");
-          }
-          ctx.fillStyle = glow;
-          ctx.beginPath();
-          ctx.arc(t.x, t.y, r * 2.2, 0, Math.PI * 2);
-          ctx.fill();
+            // Targets
+            for (const t of targets) {
+              ctx.save();
+              const scale = 1 + t.pulse * 0.28;
+              const r = t.r * scale;
 
-          // Target body
-          const bodyGrad = ctx.createRadialGradient(
-            t.x - r * 0.3,
-            t.y - r * 0.3,
-            r * 0.12,
-            t.x,
-            t.y,
-            r
-          );
-          if (t.activated) {
-            bodyGrad.addColorStop(0, "#d1fae5");
-            bodyGrad.addColorStop(0.55, "#34d399");
-            bodyGrad.addColorStop(1, "#059669");
-          } else {
-            bodyGrad.addColorStop(0, "#fef3c7");
-            bodyGrad.addColorStop(0.6, "#f59e0b");
-            bodyGrad.addColorStop(1, "#b45309");
-          }
-
-          ctx.beginPath();
-          ctx.arc(t.x, t.y, r, 0, Math.PI * 2);
-          ctx.fillStyle = bodyGrad;
-          ctx.fill();
-
-          // Inner ring detail
-          ctx.beginPath();
-          ctx.arc(t.x, t.y, r * 0.52, 0, Math.PI * 2);
-          ctx.strokeStyle = t.activated
-            ? "rgba(236, 253, 245, 0.85)"
-            : "rgba(255, 251, 235, 0.65)";
-          ctx.lineWidth = 2;
-          ctx.stroke();
-
-          // Visual armor shield & remaining hit count for armored targets
-          if (!t.activated && t.hp > 1) {
-            ctx.beginPath();
-            ctx.arc(t.x, t.y, r + 6, 0, Math.PI * 2);
-            ctx.strokeStyle = "rgba(226, 232, 240, 0.9)";
-            ctx.lineWidth = 4;
-            ctx.stroke();
-
-            ctx.font = "700 13px -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif";
-            ctx.fillStyle = "#1e293b";
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.fillText(String(t.hp), t.x, t.y + 0.5);
-          }
-
-          ctx.restore();
-        }
-
-        // Trigger Orb
-        if (triggerOrb && triggerOrb.fade > 0.01) {
-          ctx.save();
-          ctx.globalAlpha = triggerOrb.fade;
-
-          const hoverBoost = hoveredTrigger ? 1.09 : 1;
-          const breathe = 1 + Math.sin(time * 3.6) * 0.06;
-          const r = triggerOrb.r * hoverBoost * breathe;
-
-          // Inviting pulse ripples while ready
-          if (!triggerOrb.triggered) {
-            for (let k = 0; k < 2; k++) {
-              const p = ((time * 0.65 + k * 0.5) % 1);
+              // Outer glow
+              const glow = ctx.createRadialGradient(t.x, t.y, r * 0.2, t.x, t.y, r * 2.2);
+              if (t.activated) {
+                glow.addColorStop(0, "rgba(52, 211, 153, 0.55)");
+                glow.addColorStop(1, "rgba(52, 211, 153, 0)");
+              } else {
+                glow.addColorStop(0, "rgba(251, 191, 36, 0.34)");
+                glow.addColorStop(1, "rgba(251, 191, 36, 0)");
+              }
+              ctx.fillStyle = glow;
               ctx.beginPath();
-              ctx.arc(triggerOrb.x, triggerOrb.y, triggerOrb.r + p * 34, 0, Math.PI * 2);
-              ctx.strokeStyle = `rgba(56, 189, 248, ${(1 - p) * 0.5})`;
+              ctx.arc(t.x, t.y, r * 2.2, 0, Math.PI * 2);
+              ctx.fill();
+
+              // Target body
+              const bodyGrad = ctx.createRadialGradient(
+                t.x - r * 0.3,
+                t.y - r * 0.3,
+                r * 0.12,
+                t.x,
+                t.y,
+                r
+              );
+              if (t.activated) {
+                bodyGrad.addColorStop(0, "#d1fae5");
+                bodyGrad.addColorStop(0.55, "#34d399");
+                bodyGrad.addColorStop(1, "#059669");
+              } else {
+                bodyGrad.addColorStop(0, "#fef3c7");
+                bodyGrad.addColorStop(0.6, "#f59e0b");
+                bodyGrad.addColorStop(1, "#b45309");
+              }
+
+              ctx.beginPath();
+              ctx.arc(t.x, t.y, r, 0, Math.PI * 2);
+              ctx.fillStyle = bodyGrad;
+              ctx.fill();
+
+              // Inner ring detail
+              ctx.beginPath();
+              ctx.arc(t.x, t.y, r * 0.52, 0, Math.PI * 2);
+              ctx.strokeStyle = t.activated
+                ? "rgba(236, 253, 245, 0.85)"
+                : "rgba(255, 251, 235, 0.65)";
               ctx.lineWidth = 2;
               ctx.stroke();
+
+              // Visual armor shield & remaining hit count for armored targets
+              if (!t.activated && t.hp > 1) {
+                ctx.beginPath();
+                ctx.arc(t.x, t.y, r + 6, 0, Math.PI * 2);
+                ctx.strokeStyle = "rgba(226, 232, 240, 0.9)";
+                ctx.lineWidth = 4;
+                ctx.stroke();
+
+                ctx.font = "700 13px -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif";
+                ctx.fillStyle = "#1e293b";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(String(t.hp), t.x, t.y + 0.5);
+              }
+
+              ctx.restore();
             }
+
+            // Trigger Orb
+            if (triggerOrb && triggerOrb.fade > 0.01) {
+              ctx.save();
+              ctx.globalAlpha = triggerOrb.fade;
+
+              const hoverBoost = hoveredTrigger ? 1.09 : 1;
+              const breathe = 1 + Math.sin(time * 3.6) * 0.06;
+              const r = triggerOrb.r * hoverBoost * breathe;
+
+              // Inviting pulse ripples while ready
+              if (!triggerOrb.triggered) {
+                for (let k = 0; k < 2; k++) {
+                  const p = ((time * 0.65 + k * 0.5) % 1);
+                  ctx.beginPath();
+                  ctx.arc(triggerOrb.x, triggerOrb.y, triggerOrb.r + p * 34, 0, Math.PI * 2);
+                  ctx.strokeStyle = `rgba(56, 189, 248, ${(1 - p) * 0.5})`;
+                  ctx.lineWidth = 2;
+                  ctx.stroke();
+                }
+              }
+
+              // Outer aura
+              const aura = ctx.createRadialGradient(
+                triggerOrb.x,
+                triggerOrb.y,
+                r * 0.2,
+                triggerOrb.x,
+                triggerOrb.y,
+                r * 2.5
+              );
+              aura.addColorStop(0, "rgba(56, 189, 248, 0.62)");
+              aura.addColorStop(1, "rgba(56, 189, 248, 0)");
+              ctx.fillStyle = aura;
+              ctx.beginPath();
+              ctx.arc(triggerOrb.x, triggerOrb.y, r * 2.5, 0, Math.PI * 2);
+              ctx.fill();
+
+              // Core orb gradient
+              const orbGrad = ctx.createRadialGradient(
+                triggerOrb.x - r * 0.3,
+                triggerOrb.y - r * 0.3,
+                r * 0.1,
+                triggerOrb.x,
+                triggerOrb.y,
+                r
+              );
+              orbGrad.addColorStop(0, "#f0f9ff");
+              orbGrad.addColorStop(0.5, "#38bdf8");
+              orbGrad.addColorStop(1, "#0284c7");
+
+              ctx.beginPath();
+              ctx.arc(triggerOrb.x, triggerOrb.y, r, 0, Math.PI * 2);
+              ctx.fillStyle = orbGrad;
+              ctx.fill();
+
+              // Crisp highlight ring
+              ctx.beginPath();
+              ctx.arc(triggerOrb.x, triggerOrb.y, r + 2, 0, Math.PI * 2);
+              ctx.strokeStyle = "rgba(224, 242, 254, 0.7)";
+              ctx.lineWidth = 1.5;
+              ctx.stroke();
+
+              ctx.restore();
+            }
+
+            // Particles
+            for (const p of particles) {
+              const alpha = Math.max(0, 1 - p.life / p.maxLife);
+              ctx.save();
+              ctx.globalAlpha = alpha;
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, p.r * (0.4 + 0.6 * alpha), 0, Math.PI * 2);
+              ctx.fillStyle = p.color;
+              ctx.fill();
+              ctx.restore();
+            }
+
+            // Tutorial hint
+            if (triggerOrb) {
+              const hintX = currentPhase === 2 || currentPhase === 4 || currentPhase === 8 ? width * 0.5 : triggerOrb.x;
+              const hintY = currentPhase === 2 ? triggerOrb.y + triggerOrb.r * 0.8 : currentPhase === 4 || currentPhase === 8 ? height - 110 : triggerOrb.y;
+              drawHint(hintX, hintY, currentPhase === 4 || currentPhase === 8 ? 0 : triggerOrb.r, hintAlpha, triggerOrb.hintText);
+            } else if (freePlaceMode) {
+              drawHint(width * 0.5, height - 110, 0, hintAlpha, phaseHintText);
+            }
+
+            ctx.restore();
           }
 
-          // Outer aura
-          const aura = ctx.createRadialGradient(
-            triggerOrb.x,
-            triggerOrb.y,
-            r * 0.2,
-            triggerOrb.x,
-            triggerOrb.y,
-            r * 2.5
-          );
-          aura.addColorStop(0, "rgba(56, 189, 248, 0.62)");
-          aura.addColorStop(1, "rgba(56, 189, 248, 0)");
-          ctx.fillStyle = aura;
-          ctx.beginPath();
-          ctx.arc(triggerOrb.x, triggerOrb.y, r * 2.5, 0, Math.PI * 2);
-          ctx.fill();
+          function loop(now) {
+            if (!lastTime) lastTime = now;
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
 
-          // Core orb gradient
-          const orbGrad = ctx.createRadialGradient(
-            triggerOrb.x - r * 0.3,
-            triggerOrb.y - r * 0.3,
-            r * 0.1,
-            triggerOrb.x,
-            triggerOrb.y,
-            r
-          );
-          orbGrad.addColorStop(0, "#f0f9ff");
-          orbGrad.addColorStop(0.5, "#38bdf8");
-          orbGrad.addColorStop(1, "#0284c7");
+            update(dt);
+            render();
+            requestAnimationFrame(loop);
+          }
 
-          ctx.beginPath();
-          ctx.arc(triggerOrb.x, triggerOrb.y, r, 0, Math.PI * 2);
-          ctx.fillStyle = orbGrad;
-          ctx.fill();
-
-          // Crisp highlight ring
-          ctx.beginPath();
-          ctx.arc(triggerOrb.x, triggerOrb.y, r + 2, 0, Math.PI * 2);
-          ctx.strokeStyle = "rgba(224, 242, 254, 0.7)";
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
-
-          ctx.restore();
-        }
-
-        // Particles
-        for (const p of particles) {
-          const alpha = Math.max(0, 1 - p.life / p.maxLife);
-          ctx.save();
-          ctx.globalAlpha = alpha;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r * (0.4 + 0.6 * alpha), 0, Math.PI * 2);
-          ctx.fillStyle = p.color;
-          ctx.fill();
-          ctx.restore();
-        }
-
-        // Tutorial hint
-        if (triggerOrb) {
-          const hintX = currentPhase === 2 || currentPhase === 4 || currentPhase === 8 ? width * 0.5 : triggerOrb.x;
-          const hintY = currentPhase === 2 ? triggerOrb.y + triggerOrb.r * 0.8 : currentPhase === 4 || currentPhase === 8 ? height - 110 : triggerOrb.y;
-          drawHint(hintX, hintY, currentPhase === 4 || currentPhase === 8 ? 0 : triggerOrb.r, hintAlpha, triggerOrb.hintText);
-        } else if (freePlaceMode) {
-          drawHint(width * 0.5, height - 110, 0, hintAlpha, phaseHintText);
-        }
-
-        ctx.restore();
-      }
-
-      function loop(now) {
-        if (!lastTime) lastTime = now;
-        const dt = Math.min(0.05, (now - lastTime) / 1000);
-        lastTime = now;
-
-        update(dt);
-        render();
-        requestAnimationFrame(loop);
-      }
-
-      resize();
-      requestAnimationFrame(loop);
-    })();
+          resize();
+          requestAnimationFrame(loop);
+        }) ();
   </script>
 </body>
 
