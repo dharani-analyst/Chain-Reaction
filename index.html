@@ -215,6 +215,7 @@
         <button class="phase-btn" id="phase13Btn" type="button">13</button>
         <button class="phase-btn" id="phase14Btn" type="button">14</button>
         <button class="phase-btn" id="phase15Btn" type="button">15</button>
+        <button class="phase-btn" id="phase16Btn" type="button">16</button>
       </div>
     </div>
     <div class="pill counter">
@@ -255,6 +256,7 @@
       const phase13Btn = document.getElementById("phase13Btn");
       const phase14Btn = document.getElementById("phase14Btn");
       const phase15Btn = document.getElementById("phase15Btn");
+      const phase16Btn = document.getElementById("phase16Btn");
 
       let width = 0;
       let height = 0;
@@ -369,6 +371,37 @@
         const orbRadius = Math.max(24, Math.min(34, unit * 0.3));
         const targetRadius = Math.max(18, Math.min(25, unit * 0.23));
         const chainRadius = Math.max(18, Math.min(24, unit * 0.21));
+
+        if (phase === 16) {
+          // Introduces an armored target requiring 2 burst hits to activate.
+          // Nearby chain orbs help deliver both hits.
+          const burstMaxRadius = unit * 1.48;
+          const chainBurstRadius = unit * 1.72;
+
+          const chainPositions = [
+            { x: cx - unit * 1.15, y: cy - unit * 0.2 },
+            { x: cx + unit * 1.15, y: cy - unit * 0.2 }
+          ];
+
+          const targetPositions = [
+            { x: cx, y: cy - unit * 0.2, maxHp: 2 }
+          ];
+
+          return {
+            freePlace: true,
+            orbX: cx,
+            orbY: cy + unit * 0.6,
+            orbRadius,
+            burstMaxRadius,
+            chainRadius,
+            chainBurstRadius,
+            chainPositions,
+            targetRadius: targetRadius * 1.15,
+            targetPositions,
+            hintText: "Armored target needs 2 hits — use nearby chain orbs",
+            label: "Phase 16 · Armor"
+          };
+        }
 
         if (phase === 15) {
           // Precision challenge: two separated targets with just 2 chain orbs.
@@ -998,6 +1031,7 @@
         phase13Btn.classList.toggle("active", phase === 13);
         phase14Btn.classList.toggle("active", phase === 14);
         phase15Btn.classList.toggle("active", phase === 15);
+        phase16Btn.classList.toggle("active", phase === 16);
         resetPhase();
       }
 
@@ -1016,7 +1050,7 @@
         simultaneousWindow = layout.simultaneousWindow || 0;
 
         phaseLabelEl.textContent = layout.label;
-        nextBtn.style.display = currentPhase < 15 ? "inline-flex" : "none";
+        nextBtn.style.display = currentPhase < 16 ? "inline-flex" : "none";
         completeTextEl.textContent =
           currentPhase === 11
             ? "Synced! Both Activated Together!"
@@ -1073,6 +1107,8 @@
           orbitRadius: pos.orbitRadius || 0,
           orbitSpeed: pos.orbitSpeed || 0,
           orbitAngle: pos.orbitAngle || 0,
+          maxHp: pos.maxHp || 1,
+          hp: pos.maxHp || 1,
           pitch: currentPhase === 2 || currentPhase === 6 ? 783.99 : [523.25, 659.25, 783.99][idx] // C5, E5, G5
         }));
 
@@ -1242,6 +1278,20 @@
 
       function activateTarget(target) {
         if (target.activated) return;
+
+        // Armored targets absorb the first burst hit and crack their shield
+        if (target.hp > 1) {
+          target.hp -= 1;
+          target.pulse = 1;
+          shakeTime = Math.max(shakeTime, 0.14);
+          shakeMag = Math.max(shakeMag, 4);
+          spawnBurstParticles(target.x, target.y, "#94a3b8", 16, 70, 210);
+          spawnBurstParticles(target.x, target.y, "#e2e8f0", 8, 40, 120);
+          playTone(293.66, 0.22, "sawtooth", 0.08);
+          return;
+        }
+
+        target.hp = 0;
         target.activated = true;
         target.activateTime = time;
         target.pulse = 1;
@@ -1331,7 +1381,7 @@
 
       replayBtn.addEventListener("click", resetPhase);
       nextBtn.addEventListener("click", () => {
-        if (currentPhase < 15) setPhase(currentPhase + 1);
+        if (currentPhase < 16) setPhase(currentPhase + 1);
       });
       phase1Btn.addEventListener("click", () => setPhase(1));
       phase2Btn.addEventListener("click", () => setPhase(2));
@@ -1348,6 +1398,7 @@
       phase13Btn.addEventListener("click", () => setPhase(13));
       phase14Btn.addEventListener("click", () => setPhase(14));
       phase15Btn.addEventListener("click", () => setPhase(15));
+      phase16Btn.addEventListener("click", () => setPhase(16));
 
       window.addEventListener("keydown", (e) => {
         if (e.key === "r" || e.key === "R") {
@@ -1429,8 +1480,11 @@
             }
             for (const t of targets) {
               if (!t.activated) {
+                if (!sw.hitTargets) sw.hitTargets = new Set();
+                if (sw.hitTargets.has(t)) continue;
                 const dist = Math.hypot(t.x - sw.x, t.y - sw.y);
                 if (sw.r >= dist - t.r * 0.4 && !isBlockedByWall(sw.x, sw.y, t.x, t.y)) {
+                  sw.hitTargets.add(t);
                   activateTarget(t);
                 }
               }
@@ -1790,6 +1844,21 @@
             : "rgba(255, 251, 235, 0.65)";
           ctx.lineWidth = 2;
           ctx.stroke();
+
+          // Visual armor shield & remaining hit count for armored targets
+          if (!t.activated && t.hp > 1) {
+            ctx.beginPath();
+            ctx.arc(t.x, t.y, r + 6, 0, Math.PI * 2);
+            ctx.strokeStyle = "rgba(226, 232, 240, 0.9)";
+            ctx.lineWidth = 4;
+            ctx.stroke();
+
+            ctx.font = "700 13px -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif";
+            ctx.fillStyle = "#1e293b";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(String(t.hp), t.x, t.y + 0.5);
+          }
 
           ctx.restore();
         }
