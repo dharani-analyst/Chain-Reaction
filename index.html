@@ -212,6 +212,7 @@
         <button class="phase-btn" id="phase10Btn" type="button">10</button>
         <button class="phase-btn" id="phase11Btn" type="button">11</button>
         <button class="phase-btn" id="phase12Btn" type="button">12</button>
+        <button class="phase-btn" id="phase13Btn" type="button">13</button>
       </div>
     </div>
     <div class="pill counter">
@@ -249,6 +250,7 @@
       const phase10Btn = document.getElementById("phase10Btn");
       const phase11Btn = document.getElementById("phase11Btn");
       const phase12Btn = document.getElementById("phase12Btn");
+      const phase13Btn = document.getElementById("phase13Btn");
 
       let width = 0;
       let height = 0;
@@ -363,6 +365,43 @@
         const orbRadius = Math.max(24, Math.min(34, unit * 0.3));
         const targetRadius = Math.max(18, Math.min(25, unit * 0.23));
         const chainRadius = Math.max(18, Math.min(24, unit * 0.21));
+
+        if (phase === 13) {
+          // Two moving targets glide in opposite directions and briefly come within the same burst range.
+          const burstMaxRadius = unit * 1.48;
+
+          const targetPositions = [
+            {
+              x: cx,
+              y: cy - unit * 0.42,
+              moveAmpX: unit * 2.15,
+              moveSpeed: 0.9,
+              movePhase: 0
+            },
+            {
+              x: cx,
+              y: cy + unit * 0.42,
+              moveAmpX: unit * 2.15,
+              moveSpeed: 0.9,
+              movePhase: Math.PI
+            }
+          ];
+
+          return {
+            freePlace: true,
+            orbX: cx,
+            orbY: cy,
+            orbRadius,
+            burstMaxRadius,
+            chainRadius,
+            chainBurstRadius: unit * 1.5,
+            chainPositions: [],
+            targetRadius,
+            targetPositions,
+            hintText: "Time your burst when both targets pass near the center",
+            label: "Phase 13 · Burst Window"
+          };
+        }
 
         if (phase === 12) {
           // Two target groups separated by a central wall with two distinct chain routes
@@ -873,6 +912,7 @@
         phase10Btn.classList.toggle("active", phase === 10);
         phase11Btn.classList.toggle("active", phase === 11);
         phase12Btn.classList.toggle("active", phase === 12);
+        phase13Btn.classList.toggle("active", phase === 13);
         resetPhase();
       }
 
@@ -891,7 +931,7 @@
         simultaneousWindow = layout.simultaneousWindow || 0;
 
         phaseLabelEl.textContent = layout.label;
-        nextBtn.style.display = currentPhase < 12 ? "inline-flex" : "none";
+        nextBtn.style.display = currentPhase < 13 ? "inline-flex" : "none";
         completeTextEl.textContent =
           currentPhase === 11
             ? "Synced! Both Activated Together!"
@@ -1206,7 +1246,7 @@
 
       replayBtn.addEventListener("click", resetPhase);
       nextBtn.addEventListener("click", () => {
-        if (currentPhase < 12) setPhase(currentPhase + 1);
+        if (currentPhase < 13) setPhase(currentPhase + 1);
       });
       phase1Btn.addEventListener("click", () => setPhase(1));
       phase2Btn.addEventListener("click", () => setPhase(2));
@@ -1220,6 +1260,7 @@
       phase10Btn.addEventListener("click", () => setPhase(10));
       phase11Btn.addEventListener("click", () => setPhase(11));
       phase12Btn.addEventListener("click", () => setPhase(12));
+      phase13Btn.addEventListener("click", () => setPhase(13));
 
       window.addEventListener("keydown", (e) => {
         if (e.key === "r" || e.key === "R") {
