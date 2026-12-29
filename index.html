@@ -217,6 +217,7 @@
         <button class="phase-btn" id="phase15Btn" type="button">15</button>
         <button class="phase-btn" id="phase16Btn" type="button">16</button>
         <button class="phase-btn" id="phase17Btn" type="button">17</button>
+        <button class="phase-btn" id="phase18Btn" type="button">18</button>
       </div>
     </div>
     <div class="pill counter">
@@ -259,6 +260,7 @@
       const phase15Btn = document.getElementById("phase15Btn");
       const phase16Btn = document.getElementById("phase16Btn");
       const phase17Btn = document.getElementById("phase17Btn");
+      const phase18Btn = document.getElementById("phase18Btn");
 
       let width = 0;
       let height = 0;
@@ -359,7 +361,12 @@
 
       function isBlockedByWall(x1, y1, x2, y2) {
         for (const w of walls) {
-          if (segmentHitsRect(x1, y1, x2, y2, w)) return true;
+          if (segmentHitsRect(x1, y1, x2, y2, w)) {
+            if (w.blocksFrom === "left" && x1 >= w.x + w.w * 0.5) {
+              continue; // Allow bursts coming from the open right side
+            }
+            return true;
+          }
         }
         return false;
       }
@@ -373,6 +380,53 @@
         const orbRadius = Math.max(24, Math.min(34, unit * 0.3));
         const targetRadius = Math.max(18, Math.min(25, unit * 0.23));
         const chainRadius = Math.max(18, Math.min(24, unit * 0.21));
+
+        if (phase === 18) {
+          // One-way shield blocks bursts coming from the left side (bright cyan edge).
+          // Chain orbs arc around the top so the player hits the target from behind (right side).
+          const wallW = Math.max(22, unit * 0.25);
+          const wallH = unit * 1.95;
+          const wallX = cx - unit * 0.15 - wallW * 0.5;
+          const wallY = cy - wallH * 0.35;
+
+          const burstMaxRadius = unit * 1.5;
+          const chainBurstRadius = unit * 1.72;
+
+          const chainPositions = [
+            { x: cx - unit * 1.15, y: cy - unit * 0.95 },
+            { x: cx + unit * 0.12, y: cy - unit * 1.32 },
+            { x: cx + unit * 1.38, y: cy - unit * 0.28 }
+          ];
+
+          const targetPositions = [
+            { x: cx + unit * 0.68, y: cy + unit * 0.32 },
+            { x: cx + unit * 1.48, y: cy + unit * 0.85 }
+          ];
+
+          return {
+            freePlace: true,
+            orbX: cx - unit * 1.25,
+            orbY: cy + unit * 0.2,
+            orbRadius,
+            burstMaxRadius,
+            chainRadius,
+            chainBurstRadius,
+            chainPositions,
+            targetRadius,
+            targetPositions,
+            walls: [
+              {
+                x: wallX,
+                y: wallY,
+                w: wallW,
+                h: wallH,
+                blocksFrom: "left"
+              }
+            ],
+            hintText: "Shield blocks from the left — route around the top",
+            label: "Phase 18 · One-Way Shield"
+          };
+        }
 
         if (phase === 17) {
           // One explosive orb among regular targets creating a much larger fiery burst.
@@ -1067,6 +1121,7 @@
         phase15Btn.classList.toggle("active", phase === 15);
         phase16Btn.classList.toggle("active", phase === 16);
         phase17Btn.classList.toggle("active", phase === 17);
+        phase18Btn.classList.toggle("active", phase === 18);
         resetPhase();
       }
 
@@ -1085,7 +1140,7 @@
         simultaneousWindow = layout.simultaneousWindow || 0;
 
         phaseLabelEl.textContent = layout.label;
-        nextBtn.style.display = currentPhase < 17 ? "inline-flex" : "none";
+        nextBtn.style.display = currentPhase < 18 ? "inline-flex" : "none";
         completeTextEl.textContent =
           currentPhase === 11
             ? "Synced! Both Activated Together!"
@@ -1448,7 +1503,7 @@
 
       replayBtn.addEventListener("click", resetPhase);
       nextBtn.addEventListener("click", () => {
-        if (currentPhase < 17) setPhase(currentPhase + 1);
+        if (currentPhase < 18) setPhase(currentPhase + 1);
       });
       phase1Btn.addEventListener("click", () => setPhase(1));
       phase2Btn.addEventListener("click", () => setPhase(2));
@@ -1467,6 +1522,7 @@
       phase15Btn.addEventListener("click", () => setPhase(15));
       phase16Btn.addEventListener("click", () => setPhase(16));
       phase17Btn.addEventListener("click", () => setPhase(17));
+      phase18Btn.addEventListener("click", () => setPhase(18));
 
       window.addEventListener("keydown", (e) => {
         if (e.key === "r" || e.key === "R") {
@@ -1755,8 +1811,23 @@
           ctx.lineWidth = 2;
           ctx.strokeStyle = w.isHazard
             ? `rgba(252, 165, 165, ${0.65 + 0.25 * Math.sin(time * 5.2)})`
-            : "rgba(148, 163, 184, 0.55)";
+            : w.blocksFrom === "left"
+              ? "rgba(56, 189, 248, 0.35)"
+              : "rgba(148, 163, 184, 0.55)";
           ctx.stroke();
+
+          // Bright blocking edge on the left face for one-way shields
+          if (w.blocksFrom === "left") {
+            ctx.beginPath();
+            ctx.moveTo(w.x + 2, w.y + 4);
+            ctx.lineTo(w.x + 2, w.y + w.h - 4);
+            ctx.strokeStyle = "#38bdf8";
+            ctx.lineWidth = 5;
+            ctx.shadowColor = "#38bdf8";
+            ctx.shadowBlur = 14;
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+          }
 
           // Diagonal warning stripes
           ctx.clip();
