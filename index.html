@@ -1,5 +1,6 @@
-<!DOCTYPE html>
+ <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
@@ -190,6 +191,7 @@
     }
   </style>
 </head>
+
 <body>
   <div class="hud">
     <div class="hud-left">
@@ -209,6 +211,7 @@
         <button class="phase-btn" id="phase9Btn" type="button">9</button>
         <button class="phase-btn" id="phase10Btn" type="button">10</button>
         <button class="phase-btn" id="phase11Btn" type="button">11</button>
+        <button class="phase-btn" id="phase12Btn" type="button">12</button>
       </div>
     </div>
     <div class="pill counter">
@@ -245,6 +248,7 @@
       const phase9Btn = document.getElementById("phase9Btn");
       const phase10Btn = document.getElementById("phase10Btn");
       const phase11Btn = document.getElementById("phase11Btn");
+      const phase12Btn = document.getElementById("phase12Btn");
 
       let width = 0;
       let height = 0;
@@ -359,6 +363,51 @@
         const orbRadius = Math.max(24, Math.min(34, unit * 0.3));
         const targetRadius = Math.max(18, Math.min(25, unit * 0.23));
         const chainRadius = Math.max(18, Math.min(24, unit * 0.21));
+
+        if (phase === 12) {
+          // Two target groups separated by a central wall with two distinct chain routes
+          // (upper and lower) so the player starts a reaction that splits toward both groups.
+          const wallW = Math.max(20, unit * 0.24);
+          const wallH = unit * 1.45;
+          const burstMaxRadius = unit * 1.5;
+          const chainBurstRadius = unit * 1.62;
+
+          const chainPositions = [
+            // Upper route arcing over the wall
+            { x: cx - unit * 1.05, y: cy - unit * 1.1 },
+            { x: cx, y: cy - unit * 1.28 },
+            { x: cx + unit * 1.05, y: cy - unit * 1.1 },
+            // Lower route arcing under the wall
+            { x: cx - unit * 1.05, y: cy + unit * 1.1 },
+            { x: cx, y: cy + unit * 1.28 },
+            { x: cx + unit * 1.05, y: cy + unit * 1.1 }
+          ];
+
+          const targetPositions = [
+            // Left group
+            { x: cx - unit * 1.92, y: cy - unit * 0.45 },
+            { x: cx - unit * 1.92, y: cy + unit * 0.45 },
+            // Right group
+            { x: cx + unit * 1.92, y: cy - unit * 0.45 },
+            { x: cx + unit * 1.92, y: cy + unit * 0.45 }
+          ];
+
+          return {
+            freePlace: true,
+            orbX: cx - unit * 1.05,
+            orbY: cy,
+            orbRadius,
+            burstMaxRadius,
+            chainRadius,
+            chainBurstRadius,
+            chainPositions,
+            targetRadius,
+            targetPositions,
+            walls: [{ x: cx - wallW * 0.5, y: cy - wallH * 0.5, w: wallW, h: wallH }],
+            hintText: "Place your burst to split along both chain routes",
+            label: "Phase 12 · Split Routes"
+          };
+        }
 
         if (phase === 11) {
           // Two targets that must be activated nearly simultaneously.
@@ -823,6 +872,7 @@
         phase9Btn.classList.toggle("active", phase === 9);
         phase10Btn.classList.toggle("active", phase === 10);
         phase11Btn.classList.toggle("active", phase === 11);
+        phase12Btn.classList.toggle("active", phase === 12);
         resetPhase();
       }
 
@@ -841,7 +891,7 @@
         simultaneousWindow = layout.simultaneousWindow || 0;
 
         phaseLabelEl.textContent = layout.label;
-        nextBtn.style.display = currentPhase < 11 ? "inline-flex" : "none";
+        nextBtn.style.display = currentPhase < 12 ? "inline-flex" : "none";
         completeTextEl.textContent =
           currentPhase === 11
             ? "Synced! Both Activated Together!"
@@ -1156,7 +1206,7 @@
 
       replayBtn.addEventListener("click", resetPhase);
       nextBtn.addEventListener("click", () => {
-        if (currentPhase < 11) setPhase(currentPhase + 1);
+        if (currentPhase < 12) setPhase(currentPhase + 1);
       });
       phase1Btn.addEventListener("click", () => setPhase(1));
       phase2Btn.addEventListener("click", () => setPhase(2));
@@ -1169,6 +1219,7 @@
       phase9Btn.addEventListener("click", () => setPhase(9));
       phase10Btn.addEventListener("click", () => setPhase(10));
       phase11Btn.addEventListener("click", () => setPhase(11));
+      phase12Btn.addEventListener("click", () => setPhase(12));
 
       window.addEventListener("keydown", (e) => {
         if (e.key === "r" || e.key === "R") {
@@ -1719,4 +1770,5 @@
     })();
   </script>
 </body>
+
 </html>
