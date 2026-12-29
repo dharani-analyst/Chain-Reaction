@@ -201,6 +201,7 @@
         <button class="phase-btn active" id="phase1Btn" type="button">1</button>
         <button class="phase-btn" id="phase2Btn" type="button">2</button>
         <button class="phase-btn" id="phase3Btn" type="button">3</button>
+        <button class="phase-btn" id="phase4Btn" type="button">4</button>
       </div>
     </div>
     <div class="pill counter">
@@ -229,6 +230,7 @@
       const phase1Btn = document.getElementById("phase1Btn");
       const phase2Btn = document.getElementById("phase2Btn");
       const phase3Btn = document.getElementById("phase3Btn");
+      const phase4Btn = document.getElementById("phase4Btn");
 
       let width = 0;
       let height = 0;
@@ -276,6 +278,7 @@
       let triggerOrb = null;
       let chainOrbs = [];
       let targets = [];
+      let walls = [];
       let shockwaves = [];
       let particles = [];
       let stars = [];
@@ -302,6 +305,36 @@
         }
       }
 
+      // Line-segment vs rectangle intersection helpers so bursts cannot pass through walls
+      function segmentsIntersect(x1, y1, x2, y2, x3, y3, x4, y4) {
+        const denom = (y4 - y3) * (x2 - x1) - (x4 - x3) * (y2 - y1);
+        if (Math.abs(denom) < 1e-9) return false;
+        const ua = ((x4 - x3) * (y1 - y3) - (y4 - y3) * (x1 - x3)) / denom;
+        const ub = ((x2 - x1) * (y1 - y3) - (y2 - y1) * (x1 - x3)) / denom;
+        return ua >= 0 && ua <= 1 && ub >= 0 && ub <= 1;
+      }
+
+      function segmentHitsRect(x1, y1, x2, y2, rect) {
+        const left = rect.x;
+        const right = rect.x + rect.w;
+        const top = rect.y;
+        const bottom = rect.y + rect.h;
+
+        return (
+          segmentsIntersect(x1, y1, x2, y2, left, top, right, top) ||
+          segmentsIntersect(x1, y1, x2, y2, right, top, right, bottom) ||
+          segmentsIntersect(x1, y1, x2, y2, right, bottom, left, bottom) ||
+          segmentsIntersect(x1, y1, x2, y2, left, bottom, left, top)
+        );
+      }
+
+      function isBlockedByWall(x1, y1, x2, y2) {
+        for (const w of walls) {
+          if (segmentHitsRect(x1, y1, x2, y2, w)) return true;
+        }
+        return false;
+      }
+
       function computeLayout(phase = currentPhase) {
         const cx = width * 0.5;
         const cy = height * 0.5;
@@ -311,6 +344,45 @@
         const orbRadius = Math.max(24, Math.min(34, unit * 0.3));
         const targetRadius = Math.max(18, Math.min(25, unit * 0.23));
         const chainRadius = Math.max(18, Math.min(24, unit * 0.21));
+
+        if (phase === 4) {
+          // Stationary wall dividing the targets, with a clear chain route over the top.
+          const wallW = Math.max(20, unit * 0.24);
+          const wallH = unit * 2.15;
+          const wallX = cx - wallW * 0.5;
+          const wallY = cy - unit * 0.32;
+
+          const orbX = cx - unit * 1.48;
+          const orbY = cy + unit * 0.62;
+          const burstMaxRadius = unit * 1.85;
+          const chainBurstRadius = unit * 1.72;
+
+          const chainPositions = [
+            { x: cx - unit * 1.18, y: cy - unit * 0.58 },
+            { x: cx, y: cy - unit * 1.18 },
+            { x: cx + unit * 1.18, y: cy - unit * 0.52 }
+          ];
+
+          const targetPositions = [
+            { x: cx - unit * 1.48, y: cy + unit * 1.42 },
+            { x: cx + unit * 1.42, y: cy + unit * 0.66 }
+          ];
+
+          return {
+            orbX,
+            orbY,
+            orbRadius,
+            burstMaxRadius,
+            chainRadius,
+            chainBurstRadius,
+            chainPositions,
+            targetRadius,
+            targetPositions,
+            walls: [{ x: wallX, y: wallY, w: wallW, h: wallH }],
+            hintText: "Bursts cannot pass through walls",
+            label: "Phase 4 · Walls"
+          };
+        }
 
         if (phase === 3) {
           // Player places the initial burst carefully to reach an orb that continues the chain.
@@ -413,6 +485,7 @@
         phase1Btn.classList.toggle("active", phase === 1);
         phase2Btn.classList.toggle("active", phase === 2);
         phase3Btn.classList.toggle("active", phase === 3);
+        phase4Btn.classList.toggle("active", phase === 4);
         resetPhase();
       }
 
@@ -422,6 +495,7 @@
         hintAlpha = 1;
         shockwaves = [];
         particles = [];
+        walls = layout.walls ? layout.walls.map((w) => ({ ...w })) : [];
         shakeTime = 0;
         shakeMag = 0;
         freePlaceMode = Boolean(layout.freePlace);
@@ -429,7 +503,7 @@
         phaseHintText = layout.hintText;
 
         phaseLabelEl.textContent = layout.label;
-        nextBtn.style.display = currentPhase < 3 ? "inline-flex" : "none";
+        nextBtn.style.display = currentPhase < 4 ? "inline-flex" : "none";
         completeTextEl.textContent = `Phase ${currentPhase} Complete!`;
         completeBanner.style.borderColor = "rgba(52, 211, 153, 0.45)";
 
@@ -495,6 +569,7 @@
           // Keep positions proportionally anchored on resize mid-burst/complete
           const layout = computeLayout(currentPhase);
           freeBurstRadius = layout.burstMaxRadius;
+          walls = layout.walls ? layout.walls.map((w) => ({ ...w })) : [];
           if (triggerOrb) {
             triggerOrb.x = layout.orbX;
             triggerOrb.y = layout.orbY;
@@ -717,11 +792,12 @@
 
       replayBtn.addEventListener("click", resetPhase);
       nextBtn.addEventListener("click", () => {
-        if (currentPhase < 3) setPhase(currentPhase + 1);
+        if (currentPhase < 4) setPhase(currentPhase + 1);
       });
       phase1Btn.addEventListener("click", () => setPhase(1));
       phase2Btn.addEventListener("click", () => setPhase(2));
       phase3Btn.addEventListener("click", () => setPhase(3));
+      phase4Btn.addEventListener("click", () => setPhase(4));
 
       window.addEventListener("keydown", (e) => {
         if (e.key === "r" || e.key === "R") {
@@ -779,7 +855,7 @@
             for (const c of chainOrbs) {
               if (!c.activated) {
                 const dist = Math.hypot(c.x - sw.x, c.y - sw.y);
-                if (sw.r >= dist - c.r * 0.45) {
+                if (sw.r >= dist - c.r * 0.45 && !isBlockedByWall(sw.x, sw.y, c.x, c.y)) {
                   activateChainOrb(c);
                 }
               }
@@ -787,7 +863,7 @@
             for (const t of targets) {
               if (!t.activated) {
                 const dist = Math.hypot(t.x - sw.x, t.y - sw.y);
-                if (sw.r >= dist - t.r * 0.4) {
+                if (sw.r >= dist - t.r * 0.4 && !isBlockedByWall(sw.x, sw.y, t.x, t.y)) {
                   activateTarget(t);
                 }
               }
@@ -948,6 +1024,38 @@
           ctx.shadowColor = `rgba(${sw.color}, ${alpha})`;
           ctx.shadowBlur = 18;
           ctx.stroke();
+          ctx.restore();
+        }
+
+        // Stationary walls (rendered cleanly as solid barriers)
+        for (const w of walls) {
+          ctx.save();
+          const wallGrad = ctx.createLinearGradient(w.x, w.y, w.x + w.w, w.y);
+          wallGrad.addColorStop(0, "#1e293b");
+          wallGrad.addColorStop(0.5, "#334155");
+          wallGrad.addColorStop(1, "#1e293b");
+
+          ctx.beginPath();
+          ctx.roundRect(w.x, w.y, w.w, w.h, 10);
+          ctx.fillStyle = wallGrad;
+          ctx.shadowColor = "rgba(15, 23, 42, 0.7)";
+          ctx.shadowBlur = 16;
+          ctx.fill();
+
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "rgba(148, 163, 184, 0.55)";
+          ctx.stroke();
+
+          // Subtle diagonal hatch stripes to emphasize solidity
+          ctx.clip();
+          ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+          ctx.lineWidth = 2;
+          for (let sy = w.y - w.w; sy < w.y + w.h + w.w; sy += 16) {
+            ctx.beginPath();
+            ctx.moveTo(w.x - 4, sy);
+            ctx.lineTo(w.x + w.w + 4, sy + w.w);
+            ctx.stroke();
+          }
           ctx.restore();
         }
 
@@ -1142,9 +1250,9 @@
 
         // Tutorial hint
         if (triggerOrb) {
-          const hintX = currentPhase === 2 ? width * 0.5 : triggerOrb.x;
-          const hintY = currentPhase === 2 ? triggerOrb.y + triggerOrb.r * 0.8 : triggerOrb.y;
-          drawHint(hintX, hintY, triggerOrb.r, hintAlpha, triggerOrb.hintText);
+          const hintX = currentPhase === 2 || currentPhase === 4 ? width * 0.5 : triggerOrb.x;
+          const hintY = currentPhase === 2 ? triggerOrb.y + triggerOrb.r * 0.8 : currentPhase === 4 ? height - 110 : triggerOrb.y;
+          drawHint(hintX, hintY, currentPhase === 4 ? 0 : triggerOrb.r, hintAlpha, triggerOrb.hintText);
         } else if (freePlaceMode) {
           drawHint(width * 0.5, height - 110, 0, hintAlpha, phaseHintText);
         }
