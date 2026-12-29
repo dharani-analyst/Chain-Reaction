@@ -205,6 +205,7 @@
         <button class="phase-btn" id="phase5Btn" type="button">5</button>
         <button class="phase-btn" id="phase6Btn" type="button">6</button>
         <button class="phase-btn" id="phase7Btn" type="button">7</button>
+        <button class="phase-btn" id="phase8Btn" type="button">8</button>
       </div>
     </div>
     <div class="pill counter">
@@ -237,6 +238,7 @@
       const phase5Btn = document.getElementById("phase5Btn");
       const phase6Btn = document.getElementById("phase6Btn");
       const phase7Btn = document.getElementById("phase7Btn");
+      const phase8Btn = document.getElementById("phase8Btn");
 
       let width = 0;
       let height = 0;
@@ -350,6 +352,57 @@
         const orbRadius = Math.max(24, Math.min(34, unit * 0.3));
         const targetRadius = Math.max(18, Math.min(25, unit * 0.23));
         const chainRadius = Math.max(18, Math.min(24, unit * 0.21));
+
+        if (phase === 8) {
+          // Slow-moving hazard that temporarily blocks bursts along the center line.
+          // Player watches the hazard and triggers when the lane is clear.
+          const wallW = Math.max(24, unit * 0.26);
+          const wallH = unit * 1.45;
+          const wallX = cx - wallW * 0.5;
+          const wallY = cy - wallH * 0.5;
+
+          const orbX = cx - unit * 1.82;
+          const orbY = cy;
+          const burstMaxRadius = unit * 1.75;
+          const chainBurstRadius = unit * 1.85;
+
+          const chainPositions = [
+            { x: cx - unit * 0.85, y: cy },
+            { x: cx + unit * 0.82, y: cy }
+          ];
+
+          const targetPositions = [
+            { x: cx + unit * 1.78, y: cy - unit * 0.68 },
+            { x: cx + unit * 1.78, y: cy + unit * 0.68 }
+          ];
+
+          return {
+            orbX,
+            orbY,
+            orbRadius,
+            burstMaxRadius,
+            chainRadius,
+            chainBurstRadius,
+            chainPositions,
+            targetRadius,
+            targetPositions,
+            walls: [
+              {
+                x: wallX,
+                y: wallY,
+                baseY: wallY,
+                w: wallW,
+                h: wallH,
+                isHazard: true,
+                moveAmpY: unit * 1.45,
+                moveSpeed: 0.72,
+                movePhase: 0
+              }
+            ],
+            hintText: "Wait for the hazard to clear, then trigger",
+            label: "Phase 8 · Hazard"
+          };
+        }
 
         if (phase === 7) {
           // Two moving target orbs crossing paths near a central chain-reacting orb.
@@ -618,6 +671,7 @@
         phase5Btn.classList.toggle("active", phase === 5);
         phase6Btn.classList.toggle("active", phase === 6);
         phase7Btn.classList.toggle("active", phase === 7);
+        phase8Btn.classList.toggle("active", phase === 8);
         resetPhase();
       }
 
@@ -635,7 +689,7 @@
         phaseHintText = layout.hintText;
 
         phaseLabelEl.textContent = layout.label;
-        nextBtn.style.display = currentPhase < 7 ? "inline-flex" : "none";
+        nextBtn.style.display = currentPhase < 8 ? "inline-flex" : "none";
         completeTextEl.textContent =
           currentPhase === 7 ? "Perfect Sync! Both Caught!" : `Phase ${currentPhase} Complete!`;
         completeBanner.style.borderColor = "rgba(52, 211, 153, 0.45)";
@@ -929,7 +983,7 @@
 
       replayBtn.addEventListener("click", resetPhase);
       nextBtn.addEventListener("click", () => {
-        if (currentPhase < 7) setPhase(currentPhase + 1);
+        if (currentPhase < 8) setPhase(currentPhase + 1);
       });
       phase1Btn.addEventListener("click", () => setPhase(1));
       phase2Btn.addEventListener("click", () => setPhase(2));
@@ -938,6 +992,7 @@
       phase5Btn.addEventListener("click", () => setPhase(5));
       phase6Btn.addEventListener("click", () => setPhase(6));
       phase7Btn.addEventListener("click", () => setPhase(7));
+      phase8Btn.addEventListener("click", () => setPhase(8));
 
       window.addEventListener("keydown", (e) => {
         if (e.key === "r" || e.key === "R") {
@@ -964,6 +1019,13 @@
 
         if (shakeTime > 0) {
           shakeTime = Math.max(0, shakeTime - dt);
+        }
+
+        // Update moving hazard walls
+        for (const w of walls) {
+          if (w.isHazard && w.moveAmpY) {
+            w.y = w.baseY + Math.sin(time * w.moveSpeed + w.movePhase) * w.moveAmpY;
+          }
         }
 
         // Update chain orbs gentle bobbing & pulse decay
@@ -1173,29 +1235,54 @@
           ctx.restore();
         }
 
-        // Stationary walls (rendered cleanly as solid barriers)
+        // Stationary walls & moving hazard barriers
         for (const w of walls) {
+          // Subtle dashed patrol track for moving hazards
+          if (w.isHazard && w.moveAmpY) {
+            ctx.save();
+            const trackX = w.x + w.w * 0.5;
+            ctx.beginPath();
+            ctx.moveTo(trackX, w.baseY - w.moveAmpY);
+            ctx.lineTo(trackX, w.baseY + w.h + w.moveAmpY);
+            ctx.strokeStyle = "rgba(248, 113, 113, 0.24)";
+            ctx.lineWidth = 2;
+            ctx.setLineDash([6, 8]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.restore();
+          }
+
           ctx.save();
           const wallGrad = ctx.createLinearGradient(w.x, w.y, w.x + w.w, w.y);
-          wallGrad.addColorStop(0, "#1e293b");
-          wallGrad.addColorStop(0.5, "#334155");
-          wallGrad.addColorStop(1, "#1e293b");
+          if (w.isHazard) {
+            wallGrad.addColorStop(0, "#450a0a");
+            wallGrad.addColorStop(0.5, "#991b1b");
+            wallGrad.addColorStop(1, "#450a0a");
+          } else {
+            wallGrad.addColorStop(0, "#1e293b");
+            wallGrad.addColorStop(0.5, "#334155");
+            wallGrad.addColorStop(1, "#1e293b");
+          }
 
           ctx.beginPath();
           ctx.roundRect(w.x, w.y, w.w, w.h, 10);
           ctx.fillStyle = wallGrad;
-          ctx.shadowColor = "rgba(15, 23, 42, 0.7)";
-          ctx.shadowBlur = 16;
+          ctx.shadowColor = w.isHazard ? "rgba(239, 68, 68, 0.55)" : "rgba(15, 23, 42, 0.7)";
+          ctx.shadowBlur = w.isHazard ? 20 : 16;
           ctx.fill();
 
           ctx.lineWidth = 2;
-          ctx.strokeStyle = "rgba(148, 163, 184, 0.55)";
+          ctx.strokeStyle = w.isHazard
+            ? `rgba(252, 165, 165, ${0.65 + 0.25 * Math.sin(time * 5.2)})`
+            : "rgba(148, 163, 184, 0.55)";
           ctx.stroke();
 
-          // Subtle diagonal hatch stripes to emphasize solidity
+          // Diagonal warning stripes
           ctx.clip();
-          ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
-          ctx.lineWidth = 2;
+          ctx.strokeStyle = w.isHazard
+            ? "rgba(254, 202, 202, 0.22)"
+            : "rgba(148, 163, 184, 0.14)";
+          ctx.lineWidth = 2.5;
           for (let sy = w.y - w.w; sy < w.y + w.h + w.w; sy += 16) {
             ctx.beginPath();
             ctx.moveTo(w.x - 4, sy);
@@ -1412,9 +1499,9 @@
 
         // Tutorial hint
         if (triggerOrb) {
-          const hintX = currentPhase === 2 || currentPhase === 4 ? width * 0.5 : triggerOrb.x;
-          const hintY = currentPhase === 2 ? triggerOrb.y + triggerOrb.r * 0.8 : currentPhase === 4 ? height - 110 : triggerOrb.y;
-          drawHint(hintX, hintY, currentPhase === 4 ? 0 : triggerOrb.r, hintAlpha, triggerOrb.hintText);
+          const hintX = currentPhase === 2 || currentPhase === 4 || currentPhase === 8 ? width * 0.5 : triggerOrb.x;
+          const hintY = currentPhase === 2 ? triggerOrb.y + triggerOrb.r * 0.8 : currentPhase === 4 || currentPhase === 8 ? height - 110 : triggerOrb.y;
+          drawHint(hintX, hintY, currentPhase === 4 || currentPhase === 8 ? 0 : triggerOrb.r, hintAlpha, triggerOrb.hintText);
         } else if (freePlaceMode) {
           drawHint(width * 0.5, height - 110, 0, hintAlpha, phaseHintText);
         }
