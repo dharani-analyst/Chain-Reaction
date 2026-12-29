@@ -204,6 +204,7 @@
         <button class="phase-btn" id="phase4Btn" type="button">4</button>
         <button class="phase-btn" id="phase5Btn" type="button">5</button>
         <button class="phase-btn" id="phase6Btn" type="button">6</button>
+        <button class="phase-btn" id="phase7Btn" type="button">7</button>
       </div>
     </div>
     <div class="pill counter">
@@ -235,6 +236,7 @@
       const phase4Btn = document.getElementById("phase4Btn");
       const phase5Btn = document.getElementById("phase5Btn");
       const phase6Btn = document.getElementById("phase6Btn");
+      const phase7Btn = document.getElementById("phase7Btn");
 
       let width = 0;
       let height = 0;
@@ -348,6 +350,51 @@
         const orbRadius = Math.max(24, Math.min(34, unit * 0.3));
         const targetRadius = Math.max(18, Math.min(25, unit * 0.23));
         const chainRadius = Math.max(18, Math.min(24, unit * 0.21));
+
+        if (phase === 7) {
+          // Two moving target orbs crossing paths near a central chain-reacting orb.
+          // Reward a well-timed trigger that catches both targets in one chain.
+          const burstMaxRadius = unit * 1.45;
+          const chainBurstRadius = unit * 1.75;
+
+          const chainPositions = [
+            { x: cx, y: cy }
+          ];
+
+          const targetPositions = [
+            {
+              x: cx,
+              y: cy,
+              moveAmpX: unit * 1.95,
+              moveAmpY: unit * 1.15,
+              moveSpeed: 0.78,
+              movePhase: 0
+            },
+            {
+              x: cx,
+              y: cy,
+              moveAmpX: unit * 1.95,
+              moveAmpY: -unit * 1.15,
+              moveSpeed: 0.78,
+              movePhase: 0.18
+            }
+          ];
+
+          return {
+            freePlace: true,
+            orbX: cx,
+            orbY: cy + unit * 0.9,
+            orbRadius,
+            burstMaxRadius,
+            chainRadius,
+            chainBurstRadius,
+            chainPositions,
+            targetRadius,
+            targetPositions,
+            hintText: "Catch both targets as their paths cross",
+            label: "Phase 7 · Crossing"
+          };
+        }
 
         if (phase === 6) {
           // Slow-moving target + small group of chain orbs.
@@ -570,6 +617,7 @@
         phase4Btn.classList.toggle("active", phase === 4);
         phase5Btn.classList.toggle("active", phase === 5);
         phase6Btn.classList.toggle("active", phase === 6);
+        phase7Btn.classList.toggle("active", phase === 7);
         resetPhase();
       }
 
@@ -587,8 +635,9 @@
         phaseHintText = layout.hintText;
 
         phaseLabelEl.textContent = layout.label;
-        nextBtn.style.display = currentPhase < 6 ? "inline-flex" : "none";
-        completeTextEl.textContent = `Phase ${currentPhase} Complete!`;
+        nextBtn.style.display = currentPhase < 7 ? "inline-flex" : "none";
+        completeTextEl.textContent =
+          currentPhase === 7 ? "Perfect Sync! Both Caught!" : `Phase ${currentPhase} Complete!`;
         completeBanner.style.borderColor = "rgba(52, 211, 153, 0.45)";
 
         if (freePlaceMode) {
@@ -880,7 +929,7 @@
 
       replayBtn.addEventListener("click", resetPhase);
       nextBtn.addEventListener("click", () => {
-        if (currentPhase < 6) setPhase(currentPhase + 1);
+        if (currentPhase < 7) setPhase(currentPhase + 1);
       });
       phase1Btn.addEventListener("click", () => setPhase(1));
       phase2Btn.addEventListener("click", () => setPhase(2));
@@ -888,6 +937,7 @@
       phase4Btn.addEventListener("click", () => setPhase(4));
       phase5Btn.addEventListener("click", () => setPhase(5));
       phase6Btn.addEventListener("click", () => setPhase(6));
+      phase7Btn.addEventListener("click", () => setPhase(7));
 
       window.addEventListener("keydown", (e) => {
         if (e.key === "r" || e.key === "R") {
