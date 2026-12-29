@@ -208,6 +208,7 @@
         <button class="phase-btn" id="phase8Btn" type="button">8</button>
         <button class="phase-btn" id="phase9Btn" type="button">9</button>
         <button class="phase-btn" id="phase10Btn" type="button">10</button>
+        <button class="phase-btn" id="phase11Btn" type="button">11</button>
       </div>
     </div>
     <div class="pill counter">
@@ -243,6 +244,7 @@
       const phase8Btn = document.getElementById("phase8Btn");
       const phase9Btn = document.getElementById("phase9Btn");
       const phase10Btn = document.getElementById("phase10Btn");
+      const phase11Btn = document.getElementById("phase11Btn");
 
       let width = 0;
       let height = 0;
@@ -301,6 +303,7 @@
       let aimPos = null;
       let freeBurstRadius = 110;
       let phaseHintText = "Tap or click the orb";
+      let simultaneousWindow = 0;
 
       function createStars() {
         stars = [];
@@ -356,6 +359,38 @@
         const orbRadius = Math.max(24, Math.min(34, unit * 0.3));
         const targetRadius = Math.max(18, Math.min(25, unit * 0.23));
         const chainRadius = Math.max(18, Math.min(24, unit * 0.21));
+
+        if (phase === 11) {
+          // Two targets that must be activated nearly simultaneously.
+          // Central chain orb sits equidistant between both so a well-placed trigger hits both together.
+          const burstMaxRadius = unit * 1.38;
+          const chainBurstRadius = unit * 1.9;
+
+          const chainPositions = [
+            { x: cx, y: cy }
+          ];
+
+          const targetPositions = [
+            { x: cx - unit * 1.48, y: cy },
+            { x: cx + unit * 1.48, y: cy }
+          ];
+
+          return {
+            freePlace: true,
+            simultaneousWindow: 0.45,
+            orbX: cx,
+            orbY: cy,
+            orbRadius,
+            burstMaxRadius,
+            chainRadius,
+            chainBurstRadius,
+            chainPositions,
+            targetRadius,
+            targetPositions,
+            hintText: "Hit the center orb to activate both at once",
+            label: "Phase 11 · Sync"
+          };
+        }
 
         if (phase === 10) {
           // Finale combining moving targets, one slow-moving hazard, and one static obstacle.
@@ -787,6 +822,7 @@
         phase8Btn.classList.toggle("active", phase === 8);
         phase9Btn.classList.toggle("active", phase === 9);
         phase10Btn.classList.toggle("active", phase === 10);
+        phase11Btn.classList.toggle("active", phase === 11);
         resetPhase();
       }
 
@@ -802,15 +838,18 @@
         freePlaceMode = Boolean(layout.freePlace);
         freeBurstRadius = layout.burstMaxRadius;
         phaseHintText = layout.hintText;
+        simultaneousWindow = layout.simultaneousWindow || 0;
 
         phaseLabelEl.textContent = layout.label;
-        nextBtn.style.display = currentPhase < 10 ? "inline-flex" : "none";
+        nextBtn.style.display = currentPhase < 11 ? "inline-flex" : "none";
         completeTextEl.textContent =
-          currentPhase === 10
-            ? "All 10 Phases Complete!"
-            : currentPhase === 7
-              ? "Perfect Sync! Both Caught!"
-              : `Phase ${currentPhase} Complete!`;
+          currentPhase === 11
+            ? "Synced! Both Activated Together!"
+            : currentPhase === 10
+              ? "All 10 Phases Complete!"
+              : currentPhase === 7
+                ? "Perfect Sync! Both Caught!"
+                : `Phase ${currentPhase} Complete!`;
         completeBanner.style.borderColor = "rgba(52, 211, 153, 0.45)";
 
         if (freePlaceMode) {
@@ -1053,6 +1092,18 @@
         updateCounter();
 
         if (targets.every((t) => t.activated)) {
+          if (simultaneousWindow > 0) {
+            const times = targets.map((t) => t.activateTime);
+            const spread = Math.max(...times) - Math.min(...times);
+            if (spread > simultaneousWindow) {
+              phaseState = "failed";
+              completeTextEl.textContent = "Too far apart — hit both together!";
+              nextBtn.style.display = "none";
+              completeBanner.style.borderColor = "rgba(251, 191, 36, 0.55)";
+              completeBanner.classList.add("visible");
+              return;
+            }
+          }
           phaseState = "complete";
           setTimeout(() => {
             if (phaseState === "complete") {
@@ -1105,7 +1156,7 @@
 
       replayBtn.addEventListener("click", resetPhase);
       nextBtn.addEventListener("click", () => {
-        if (currentPhase < 10) setPhase(currentPhase + 1);
+        if (currentPhase < 11) setPhase(currentPhase + 1);
       });
       phase1Btn.addEventListener("click", () => setPhase(1));
       phase2Btn.addEventListener("click", () => setPhase(2));
@@ -1117,6 +1168,7 @@
       phase8Btn.addEventListener("click", () => setPhase(8));
       phase9Btn.addEventListener("click", () => setPhase(9));
       phase10Btn.addEventListener("click", () => setPhase(10));
+      phase11Btn.addEventListener("click", () => setPhase(11));
 
       window.addEventListener("keydown", (e) => {
         if (e.key === "r" || e.key === "R") {
